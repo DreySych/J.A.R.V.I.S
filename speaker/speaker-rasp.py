@@ -1,7 +1,12 @@
+import io
 import json
 import logging
 import math
+import os
+import re
 import threading
+import wave
+from collections import deque
 from contextlib import contextmanager
 from pathlib import Path
 from time import perf_counter
@@ -10,6 +15,7 @@ import numpy as np
 import requests
 import sounddevice as sd
 import soundfile as sf
+from dotenv import load_dotenv
 from vosk import KaldiRecognizer, Model
 
 from visualizer import NCSVisualizer
@@ -41,6 +47,7 @@ SILENCE_SECONDS = 2
 MAX_COMMAND_SECONDS = 15
 
 WAKE_WORDS = ("джарвис", "жарвис", "джарвиз")
+ASR_WAKE_WORD = re.compile(r"^(?:(?:эй|hey)[\s,]+)?(?:джарвис|жарвис|джарвиз|jarvis)\b[\s,.!:?—-]*", re.I)
 
 AMPLITUDE_GAIN = 6.5
 
@@ -295,6 +302,29 @@ def cook_async(query):
     ).start()
 
 
+def transcribe_command(blocks, rate):
+    """Отправляет запись команды на ноутбук с GigaAM."""
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as file:
+        file.setparams((1, 2, rate, 0, "NONE", "not compressed"))
+        file.writeframes(b"".join(blocks))
+    try:
+        with timed_stage("Распознавание команды GigaAM"):
+            response = requests.post(
+                SERVER_URL.rsplit("/", 1)[0] + "/transcribe",
+                data=buffer.getvalue(),
+                headers={"Content-Type": "audio/wav"},
+                timeout=(2, 8),
+            )
+            response.raise_for_status()
+            text = response.json().get("text", "").strip()
+            wake = ASR_WAKE_WORD.match(text)
+            return text[wake.end():].strip() if wake else text
+    except (requests.RequestException, ValueError, AttributeError):
+        logger.warning("GigaAM недоступен. Используем распознавание Vosk.")
+        return ""
+
+
 def listen():
     if not MODEL_PATH.exists():
         raise FileNotFoundError(
@@ -331,6 +361,9 @@ def listen():
     blocks = 0
 
     was_busy = False
+    use_gigaam = os.getenv("JARVIS_ASR") == "gigaam"
+    recent_audio = deque(maxlen=math.ceil(4 / BLOCK_SECONDS))
+    command_audio = []
 
     logger.info("Микрофон %s готов, жду слово активации", mic["name"])
 
@@ -353,6 +386,8 @@ def listen():
                 command = None
                 leftover = ""
                 command_parts = []
+                recent_audio.clear()
+                command_audio = []
                 silence_blocks = 0
                 blocks = 0
                 was_busy = False
@@ -371,12 +406,15 @@ def listen():
             )
 
             if command is None:
+                if use_gigaam:
+                    recent_audio.append(block)
                 if wake.AcceptWaveform(block):
                     text = json.loads(
                         wake.Result()
                     ).get("text", "")
 
                     if has_wake_word(text):
+                        command_audio = list(recent_audio)
                         command_started = perf_counter()
                         logger.info("Слово активации распознано, начало записи команды")
                         screen_glow(True)
@@ -391,9 +429,12 @@ def listen():
 
                         silence_blocks = 0
                         blocks = 0
+                    recent_audio.clear()
 
                 continue
 
+            if use_gigaam:
+                command_audio.append(block)
             if command.AcceptWaveform(block):
                 part = json.loads(
                     command.Result()
@@ -431,6 +472,12 @@ def listen():
                 )
                 if part
             ).strip()
+            request_text = "Джарвис " + query
+            if use_gigaam:
+                recognized = transcribe_command(command_audio, rate)
+                if is_valid_command(recognized):
+                    query = request_text = recognized
+                command_audio = []
 
             command = None
             leftover = ""
@@ -445,7 +492,7 @@ def listen():
             logger.info("Запись и распознавание команды — %.3f с (%s)",
                         perf_counter() - command_started, "принята" if valid else "пустая")
             if valid:
-                cook_async("Джарвис " + query)
+                cook_async(request_text)
             else:
                 screen_glow(False)
 
@@ -462,6 +509,7 @@ def listener_worker():
 
 
 if __name__ == "__main__":
+    load_dotenv(BASE_DIR.parent / ".env")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     visualizer = NCSVisualizer(
         window_size=600,

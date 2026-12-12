@@ -18,6 +18,12 @@ Just A Really Very Intelligent System
   - текст передаётся в Silero TTS (модель для озвучки)
   - результат возвращается как WAV‑файл (`audio/wav`)
 
+## Пробное распознавание GigaAM-v4
+
+Модель `v4_rnnt` распознаёт русские и английские команды на ноутбуке. Голосовой клиент Raspberry Pi использует Vosk для слова активации «Джарвис» и подстраховки при сбое распознавания. Запись после активации передаётся по локальной сети на `POST /api/transcribe`, а распознанный текст идёт в существующий `POST /api/chat`.
+
+На ноутбуке нужен пакет GigaAM из официального репозитория и Python 3.10 или новее. Из корня проекта команда `python -m brain.gigaam_asr` загружает модель в `models/gigaam` и проверяет, что она открывается. Включение выполняется через `JARVIS_ASR=gigaam` в `.env` на ноутбуке и на Raspberry Pi. У клиента `speaker/speaker-rasp.py` адрес `SERVER_URL` должен указывать на ноутбук. Установка GigaAM на Raspberry Pi не требуется. Для возврата к Vosk используйте `JARVIS_ASR=vosk`. [Репозиторий GigaAM](https://github.com/salute-developers/GigaAM)
+
 ## Инструменты модулей
 
 При каждом обращении JARVIS читает `brain/modules_registry.json`. Модель видит инструменты модулей вместе с веб-поиском и `remember_fact`. Например, `set_color` модуля `light-01` доступен модели под именем `light_01_set_color`.
