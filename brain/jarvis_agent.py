@@ -1,11 +1,14 @@
 import os
 import sys
 import json
+import logging
+import re
 
 import openai
 from dotenv import load_dotenv
+from consultations_tools import CONSULTATION_NAMES, CONSULTATION_TOOLS, SchoolClient
 
-from jarvis_tools import load_modules, build_tools, execute_tool_call
+from jarvis_tools import AUTH_REQUIRED, build_tools, execute_tool_call, load_tools_from_registry
 from memory import MemoryManager
 from memory_tool import MEMORY_TOOL, make_remember_fact
 from prompt import build_instructions
@@ -14,6 +17,7 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout = open(sys.stdout.fileno(), mode="w", encoding="utf-8", buffering=1)
 
 load_dotenv()
+_school = SchoolClient()
 
 YANDEX_CLOUD_FOLDER = os.getenv("YANDEX_FOLDER_ID")
 YANDEX_CLOUD_API_KEY = os.getenv("YANDEX_AI_TOKEN")
@@ -24,10 +28,6 @@ if not YANDEX_CLOUD_FOLDER:
 
 if not YANDEX_CLOUD_API_KEY:
     raise RuntimeError("В .env не задан YANDEX_AI_TOKEN")
-
-_REGISTRY_PATH = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "modules_registry.json"
-)
 
 client = openai.OpenAI(
     api_key=YANDEX_CLOUD_API_KEY,
@@ -42,9 +42,20 @@ _remember_fact = make_remember_fact(_memory)
 MEMORY_TOOL_NAME = "remember_fact"
 MAX_MEMORY_CALLS = 3
 MAX_TOOL_CALLS = 5
+logger = logging.getLogger(__name__)
 
-def register_memory_tool(all_tools):
-    all_tools.append(MEMORY_TOOL)
+
+def _log_question(text: str) -> str:
+    """Готовит текст вопроса для однострочной записи в журнале."""
+    for key in ("SCHOOLS_API_LOGIN", "SCHOOLS_API_PASSWORD", "YANDEX_AI_TOKEN",
+                "JARVIS_SCHOOL_LOGIN", "JARVIS_SCHOOL_PASSWORD"):
+        value = os.getenv(key)
+        if value:
+            text = text.replace(value, "[скрыто]")
+    text = re.sub(r"https?://\S+", "[адрес]", text, flags=re.I)
+    text = re.sub(r"""\b(?:bearer|логин|пароль|токен|login|password|(?:(?:access|refresh)[_ -]?)?token)\b["']?(?:\s*[:=]\s*|\s+).*$""",
+                  "[данные скрыты]", " ".join(text.split()), flags=re.I)
+    return text
 
 def to_api_items(messages):
     items = []
@@ -58,20 +69,22 @@ def to_api_items(messages):
             items.append({"role": m["role"], "content": m["content"]})
     return items
 
-def ask_jarvis(user_text):
+def ask_jarvis(user_text: str) -> str:
+    """Обрабатывает запрос с текущим реестром модулей и встроенными инструментами."""
 
     if not user_text or not user_text.strip():
         return "Сэр, сформулируйте запрос, пожалуйста."
 
-    modules = load_modules(_REGISTRY_PATH)
-    all_tools, tool_registry = build_tools(modules)
-    register_memory_tool(all_tools)
-    all_tools.insert(0, {
-        "type": "web_search",
-        "search_context_size": "low",
-    })
+    tools = load_tools_from_registry()
+    all_tools, tool_registry = build_tools(tools, builtins=(
+        {"type": "web_search", "search_context_size": "low"},
+        MEMORY_TOOL,
+        *CONSULTATION_TOOLS,
+    ))
+    access_tokens = {}
 
     turn = _memory.add_user(user_text.strip())
+    logger.info("Запрос %s, вопрос для JARVIS: %s", turn, _log_question(user_text))
     conversation = to_api_items(_memory.get_history())
 
     max_iterations = 5
@@ -82,6 +95,8 @@ def ask_jarvis(user_text):
 
     for iteration in range(max_iterations):
         is_last = iteration == max_iterations - 1
+        logger.info("Запрос %s → Yandex AI Studio /responses, модель %s, шаг %d",
+                    turn, YANDEX_CLOUD_MODEL, iteration + 1)
         try:
             response = client.responses.create(
                 model=f"gpt://{YANDEX_CLOUD_FOLDER}/{YANDEX_CLOUD_MODEL}",
@@ -93,12 +108,15 @@ def ask_jarvis(user_text):
             )
         except Exception as e:
             _memory.add_assistant("Сэр, произошла ошибка при обращении к модели.", turn)
-            print("API error:", str(e))
+            logger.error("Запрос %s: сбой Yandex AI Studio (%s), статус %s",
+                         turn, type(e).__name__, getattr(e, "status_code", None) or "не получен")
             raise
 
         output_text = getattr(response, "output_text", "")
 
         if hasattr(response, "output") and response.output:
+            if any(getattr(item, "type", None) == "web_search_call" for item in response.output):
+                logger.info("Запрос %s: модель вызвала веб-поиск", turn)
             calls = [
                 item for item in (getattr(response, "output", None) or [])
                 if getattr(item, "type", None) == "function_call"
@@ -112,14 +130,16 @@ def ask_jarvis(user_text):
                     call_id = getattr(item, "call_id", "")
                     name = getattr(item, "name", "")
                     arguments_str = getattr(item, "arguments", "")
-                    print(f"[iter {iteration}] call={name} args={arguments_str}")
+                    logger.info("Запрос %s → инструмент %s", turn, name)
 
                     try:
                         arguments_dict = json.loads(arguments_str or "{}")
                     except (json.JSONDecodeError, TypeError):
+                        logger.warning("Запрос %s: модель передала некорректный JSON для %s", turn, name)
                         arguments_dict = {}
 
-                    signature = (name, arguments_str)
+                    # Новый выбор для бронирования требует следующего сообщения пользователя.
+                    signature = (name, "" if name == "book_consultation_slot" else arguments_str)
 
                     if name == MEMORY_TOOL_NAME:
                         if memory_calls >= MAX_MEMORY_CALLS:
@@ -137,13 +157,20 @@ def ask_jarvis(user_text):
                     else:
                         executed_signatures.add(signature)
                         try:
-                            result = execute_tool_call(name, arguments_dict, tool_registry)
+                            if name in CONSULTATION_NAMES:
+                                result = _school.run(name, arguments_dict)
+                            else:
+                                result = execute_tool_call(name, arguments_dict, tool_registry, access_tokens)
                         except Exception as exc:
-                            result = "Ошибка выполнения '{0}': {1}".format(name, exc)
+                            logging.error("Сбой инструмента %s (%s)", name, type(exc).__name__)
+                            result = "Ошибка: не удалось выполнить операцию."
+                        if result == AUTH_REQUIRED:
+                            executed_signatures.discard(signature)
                         tool_calls_done += 1 if not result.startswith("Ошибка") else 0
 
                     result = str(result)
-                    print(f"[iter {iteration}] result={result[:200]!r}")
+                    if name in tool_registry and result.startswith(("Ошибка", "Отклонено")):
+                        logger.warning("Запрос %s, инструмент %s: вызов завершился ошибкой или был отклонён", turn, name)
 
                     if not result.startswith("Отклонено"):
                         _memory.add_tool(name, result, turn)
@@ -158,15 +185,15 @@ def ask_jarvis(user_text):
                 continue
 
         if not output_text:
+            logger.warning("Запрос %s: модель не вернула текст ответа на шаге %d", turn, iteration + 1)
             fallback = "Сэр, мне не удалось сформировать ответ. Попробуйте повторить запрос."
             _memory.add_assistant(fallback, turn)
             return fallback
 
-        print(f"[iter {iteration}] types={[i.type for i in response.output or []]} text={output_text!r}")
+        logger.info("Запрос %s: модель вернула ответ на шаге %d", turn, iteration + 1)
 
         _memory.add_assistant(output_text, turn)
 
-        print("Ответ J.A.R.V.I.S.:", output_text)
         return output_text
 
     if output_text:

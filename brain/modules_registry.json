@@ -1,45 +1,5 @@
 [
   {
-    "module_id": "light-01",
-    "description": "Светильник на рабочем столе в спальне.",
-    "endpoint": "http://10.177.33.150:8080",
-    "tools": [
-      {
-        "name": "set_color",
-        "description": "Меняет цвет света. r, g, b — целые числа от 0 до 255.",
-        "method": "POST",
-        "path": "/api/color",
-        "parameters": {
-          "r": "integer",
-          "g": "integer",
-          "b": "integer"
-        }
-      }
-    ]
-  },
-  {
-    "module_id": "desk-01",
-    "module_type": "",
-    "status": "",
-    "description": "Рейтинговая доска на экране.",
-    "endpoint": "http://172.24.115.232:8080",
-    "tools": [
-      {
-        "name": "addNewUser",
-        "description": "Добавляет пользователя на рейтинговую доску",
-        "method": "POST",
-        "path": "/addNewUser",
-        "parameters": {
-          "rqUid": "string",
-          "fio": "string",
-          "class": "string",
-          "message": "string",
-          "dateTime": "string"
-        }
-      }
-    ]
-  },
-  {
     "module_id": "camera-01",
     "description": "Модуль камеры Raspberry Pi. Снимает зеркальные JPG-фото и MP4-видео, поддерживает запись звука с INMP441, получение и удаление контента. Во время записи видео горит внешний светодиод на GPIO17. Фото и видео хранятся в файлах, сведения о них — в SQLite. Параметры тулов передаются в JSON body. Тип контента: photo или video. Повтор названия внутри типа возвращает 409.",
     "endpoint": "http://172.24.115.100:5000",

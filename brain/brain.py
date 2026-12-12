@@ -5,6 +5,9 @@ from voice_load_2 import synthesize_wav_piper
 from jarvis_agent import ask_jarvis
 from digit_normalize import normalize_for_tts
 import json
+import traceback
+from dotenv import load_dotenv
+load_dotenv()
 
 app = Flask(__name__)
 
@@ -30,24 +33,31 @@ def chat():
     user_text = data.get("text", "")
 
     if not user_text.strip():
+        app.logger.warning("POST /api/chat: пустой вопрос")
         return jsonify({
             "success": False,
             "error": "Пустой запрос"
         }), 400
 
+    stage = "обращение к агенту"
     try:
         response_text = ask_jarvis(user_text)
+        stage = "нормализация текста"
         normalized_text = normalize_for_tts(response_text)
 
+        stage = "синтез речи Piper"
         synthesize_wav_piper(normalized_text, str(RESPONSE_PATH))
 
+        stage = "отправка аудио"
         return send_file(
             RESPONSE_PATH,
             mimetype="audio/wav",
         )
 
     except Exception as error:
-        print(f"Ошибка J.A.R.V.I.S.: {error}")
+        frame = traceback.extract_tb(error.__traceback__)[-1]
+        app.logger.error("POST /api/chat: сбой на этапе «%s» (%s в %s:%d, %s)",
+                         stage, type(error).__name__, Path(frame.filename).name, frame.lineno, frame.name)
 
         return jsonify({
             "success": False,
