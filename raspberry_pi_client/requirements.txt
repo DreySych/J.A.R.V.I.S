@@ -1,0 +1,10 @@
+# Зависимости голосового клиента Windows / Raspberry Pi OS 64-bit.
+numpy>=1.24
+scipy
+sounddevice
+soundfile>=0.13
+pygame>=2.6.1
+vosk==0.3.45
+requests==2.31.0
+python-dotenv
+pywebrtc-audio==0.2.0
