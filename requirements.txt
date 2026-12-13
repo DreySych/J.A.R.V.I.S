@@ -21,6 +21,7 @@ numpy
 omegaconf
 soundfile
 sounddevice
+pywebrtc-audio==0.2.0
 scipy
 
 # Окно визуализатора

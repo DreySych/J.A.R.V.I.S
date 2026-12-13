@@ -9,7 +9,7 @@ import threading
 from collections import deque
 from contextlib import contextmanager
 from pathlib import Path
-from queue import Empty, Queue
+from queue import Empty, Full, Queue
 from time import perf_counter
 
 import numpy as np
@@ -20,6 +20,7 @@ from dotenv import load_dotenv
 from vosk import KaldiRecognizer, Model
 
 from visualizer import NCSVisualizer
+from barge_in import EchoCancellation, ReplyTask
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -63,6 +64,9 @@ AMPLITUDE_GAIN = 6.5
 stop_event = threading.Event()
 is_busy = threading.Event()
 busy_lock = threading.Lock()
+active_reply = None
+barge_in_enabled = False
+echo_cancellation = EchoCancellation()
 
 visualizer = None
 logger = logging.getLogger("jarvis.speaker")
@@ -145,13 +149,15 @@ def play_request_signal():
         with timed_stage("Подготовка и запуск сигнала"):
             audio, rate = sf.read(REQUEST_SIGNAL_PATH, dtype="float32")
             sd.play(audio, samplerate=rate, device=OUTPUT_DEVICE_ID, blocking=False)
+            signal_stream = sd.get_stream()
+            echo_cancellation.render(audio, rate, perf_counter() + signal_stream.latency)
         logger.info("Длительность записи сигнала — %.3f с", len(audio) / rate)
         return True
     except (OSError, RuntimeError, sd.PortAudioError, ValueError):
         return False
 
 
-def speak(audio_path, speech_ended=None):
+def speak(audio_path, speech_ended=None, task=None):
     preparation_started = perf_counter()
     data, rate = sf.read(
         audio_path,
@@ -195,7 +201,7 @@ def speak(audio_path, speech_ended=None):
 
         outdata.fill(0)
 
-        if stop_event.is_set():
+        if (stop_event.is_set() or (task is not None and task.cancelled.is_set())):
             raise sd.CallbackAbort
 
         count = min(frames, len(data) - position)
@@ -206,6 +212,8 @@ def speak(audio_path, speech_ended=None):
             ]
 
         playback = (position, float(timing.outputBufferDacTime))
+        echo_cancellation.render(outdata, rate,
+                                 perf_counter() + timing.outputBufferDacTime - timing.currentTime)
 
         position += count
 
@@ -224,7 +232,7 @@ def speak(audio_path, speech_ended=None):
             finished_callback=finished.set,
         ) as stream:
             while not finished.wait(0.01):
-                if stop_event.is_set():
+                if (stop_event.is_set() or (task is not None and task.cancelled.is_set())):
                     stream.abort()
                     break
 
@@ -262,23 +270,27 @@ def speak(audio_path, speech_ended=None):
                 visualizer.set_amplitude(amplitude)
 
     finally:
-        visualizer.set_amplitude(0.0)
+        if task is None or not task.cancelled.is_set():
+            visualizer.set_amplitude(0.0)
 
 
-def speak_pcm(audio_queue, rate, speech_ended):
+def speak_pcm(audio_queue, rate, speech_ended, task=None):
     """Воспроизводит блоки PCM через один аудиопоток с коротким буфером."""
     pending = deque()
     buffered_samples = 0
     ended = False
-    while buffered_samples < rate * 0.12 and not stop_event.is_set():
-        packet = audio_queue.get()
+    while buffered_samples < rate * 0.12 and not (stop_event.is_set() or (task is not None and task.cancelled.is_set())):
+        try:
+            packet = audio_queue.get(timeout=0.05)
+        except Empty:
+            continue
         if packet is None:
             ended = True
             break
         samples = np.frombuffer(packet, dtype="<i2")
         pending.append(samples)
         buffered_samples += len(samples)
-    if not pending or stop_event.is_set():
+    if not pending or (stop_event.is_set() or (task is not None and task.cancelled.is_set())):
         return
 
     finished = threading.Event()
@@ -288,7 +300,7 @@ def speak_pcm(audio_queue, rate, speech_ended):
 
     def callback(outdata, frames, timing, status):
         nonlocal ended, first_dac_time, underflows
-        if stop_event.is_set():
+        if (stop_event.is_set() or (task is not None and task.cancelled.is_set())):
             raise sd.CallbackAbort
         output = outdata[:, 0]
         output.fill(0)
@@ -317,6 +329,8 @@ def speak_pcm(audio_queue, rate, speech_ended):
             if voiced.size:
                 first_dac_time = timing.outputBufferDacTime + voiced[0] / rate
         rms = np.linalg.norm(output.astype(np.float32)) / (math.sqrt(frames) * 32768)
+        echo_cancellation.render(output, rate,
+                                 perf_counter() + timing.outputBufferDacTime - timing.currentTime)
         amplitude_timeline.append((timing.outputBufferDacTime + frames / (2 * rate),
                                    math.tanh(rms * AMPLITUDE_GAIN)))
         if ended and not pending:
@@ -326,7 +340,7 @@ def speak_pcm(audio_queue, rate, speech_ended):
     with sd.OutputStream(samplerate=rate, channels=1, dtype="int16", device=OUTPUT_DEVICE_ID,
                          blocksize=rate // 50, callback=callback, finished_callback=finished.set) as stream:
         while not finished.is_set():
-            if stop_event.is_set():
+            if (stop_event.is_set() or (task is not None and task.cancelled.is_set())):
                 stream.abort()
                 break
             if not announced and first_dac_time is not None:
@@ -355,12 +369,12 @@ def speak_pcm(audio_queue, rate, speech_ended):
         logger.info("Поток Fish Audio: буфер опустел в %d блоках воспроизведения", underflows)
 
 
-def _read_chat_stream(response, speech_ended, on_audio=None):
+def _read_chat_stream(response, speech_ended, on_audio=None, task=None):
     """Показывает фрагменты ответа и возвращает готовое аудио."""
     printing = False
     try:
         for line in response.iter_lines(chunk_size=None):
-            if stop_event.is_set():
+            if (stop_event.is_set() or (task is not None and task.cancelled.is_set())):
                 return None
             if not line:
                 continue
@@ -406,7 +420,7 @@ def _read_chat_stream(response, speech_ended, on_audio=None):
             print(flush=True)
 
 
-def ask_brain(query, speech_ended=None, on_audio=None):
+def ask_brain(query, speech_ended=None, on_audio=None, task=None):
     try:
         logger.info("Отправка команды на %s: %r", SERVER_URL, query)
         accept = "audio/wav" if os.getenv("JARVIS_LLM_STREAM") == "0" else "application/x-ndjson"
@@ -421,10 +435,14 @@ def ask_brain(query, speech_ended=None, on_audio=None):
                 timeout=(2, 60),
                 stream=True,
             ) as response:
+                if task is not None:
+                    task.response = response
+                    if task.cancelled.is_set():
+                        return None
                 response.raise_for_status()
                 content_type = response.headers.get("Content-Type", "").partition(";")[0].lower()
                 if content_type == "application/x-ndjson":
-                    audio = _read_chat_stream(response, speech_ended, on_audio)
+                    audio = _read_chat_stream(response, speech_ended, on_audio, task)
                 elif content_type.startswith("audio/"):
                     audio = response.content
                 else:
@@ -433,7 +451,7 @@ def ask_brain(query, speech_ended=None, on_audio=None):
     except (requests.RequestException, ValueError, KeyError, TypeError):
         return None
 
-    if not audio or stop_event.is_set():
+    if not audio or (stop_event.is_set() or (task is not None and task.cancelled.is_set())):
         return None
 
     with timed_stage("Сохранение ответа"):
@@ -451,9 +469,12 @@ def wait_for_request_signal(signal_started):
             pass
 
 
-def cook(query, speech_ended=None):
+def cook(query, speech_ended=None, task=None):
+    task = task or ReplyTask()
     started = perf_counter()
     try:
+        if task.cancelled.is_set():
+            return
         logger.info("Обработка запроса — начало")
 
         visualizer.set_waiting(True)
@@ -464,20 +485,24 @@ def cook(query, speech_ended=None):
         def play_chunks(rate):
             first = True
             try:
+                if task.cancelled.is_set():
+                    return
                 if rate is not None:
                     if signal_started:
                         sd.stop()
-                    speak_pcm(audio_queue, rate, speech_ended)
+                    speak_pcm(audio_queue, rate, speech_ended, task)
                     return
                 wait_for_request_signal(signal_started)
-                while (audio := audio_queue.get()) is not None and not stop_event.is_set():
-                    speak(io.BytesIO(audio), speech_ended if first else None)
+                while (audio := audio_queue.get()) is not None and not stop_event.is_set() and not task.cancelled.is_set():
+                    speak(io.BytesIO(audio), speech_ended if first else None, task)
                     first = False
             except Exception:
                 logger.exception("Ошибка потоковой озвучки")
 
         def queue_audio(audio, rate=None):
             nonlocal player
+            if task.cancelled.is_set():
+                return
             audio_queue.put_nowait(audio)
             if player is None:
                 if speech_ended is not None:
@@ -487,39 +512,44 @@ def cook(query, speech_ended=None):
                 player.start()
 
         try:
-            audio_path = ask_brain(query, speech_ended, on_audio=queue_audio)
+            audio_path = ask_brain(query, speech_ended, on_audio=queue_audio, task=task)
         finally:
-            if player is None:
+            if player is None and not task.cancelled.is_set():
                 wait_for_request_signal(signal_started)
-            else:
+            elif player is not None:
                 audio_queue.put_nowait(None)
                 player.join()
 
-        if audio_path and not stop_event.is_set():
+        if audio_path and not stop_event.is_set() and not task.cancelled.is_set():
             with timed_stage("Озвучка ответа"):
-                speak(audio_path, speech_ended)
+                speak(audio_path, speech_ended, task)
 
     except Exception:
         logger.exception("Ошибка обработки ответа")
 
     finally:
-        visualizer.set_amplitude(0.0)
-        screen_glow(False)
-        visualizer.set_waiting(False)
+        with busy_lock:
+            if active_reply is task and not task.cancelled.is_set():
+                visualizer.set_amplitude(0.0)
+                screen_glow(False)
+                visualizer.set_waiting(False)
+                is_busy.clear()
         logger.info("Обработка запроса — всего %.3f с", perf_counter() - started)
-        is_busy.clear()
 
 
 def cook_async(query, speech_ended=None):
+    global active_reply
     with busy_lock:
         if is_busy.is_set() or stop_event.is_set():
             return
 
+        task = ReplyTask()
+        active_reply = task
         is_busy.set()
 
     threading.Thread(
         target=cook,
-        args=(query, speech_ended),
+        args=(query, speech_ended, task),
         daemon=True,
     ).start()
 
@@ -576,6 +606,7 @@ class CommandStream:
 
 
 def listen():
+    global barge_in_enabled
     if not MODEL_PATH.exists():
         raise FileNotFoundError(
             f"Нет модели Vosk: {MODEL_PATH}"
@@ -592,11 +623,13 @@ def listen():
         kind="input",
     )
 
-    rate = int(mic["default_samplerate"])
+    capture_rate = int(mic["default_samplerate"])
+    barge_in_enabled = echo_cancellation.enable()
+    rate = echo_cancellation.RATE if barge_in_enabled else capture_rate
 
     use_gigaam = os.getenv("JARVIS_ASR") == "gigaam"
-    block_seconds = GIGAAM_BLOCK_SECONDS if use_gigaam else BLOCK_SECONDS
-    block_frames = int(rate * block_seconds)
+    block_seconds = GIGAAM_BLOCK_SECONDS if use_gigaam or barge_in_enabled else BLOCK_SECONDS
+    block_frames = int(capture_rate * block_seconds)
 
     max_blocks = max(
         1,
@@ -619,21 +652,41 @@ def listen():
 
     logger.info("Микрофон %s готов, жду слово активации", mic["name"])
 
+    microphone_blocks = Queue(maxsize=30)
+
+    def capture(indata, frames, timing, status):
+        timestamp = perf_counter() + timing.inputBufferAdcTime - timing.currentTime
+        packet = (bytes(indata), timestamp, bool(status))
+        try:
+            microphone_blocks.put_nowait(packet)
+        except Full:
+            # После разрыва захвата сбрасываем гипотезу, чтобы не склеивать разные фразы.
+            try:
+                microphone_blocks.get_nowait()
+            except Empty:
+                pass
+            microphone_blocks.put_nowait((packet[0], timestamp, True))
+
     with sd.RawInputStream(
-        samplerate=rate,
+        samplerate=capture_rate,
         blocksize=block_frames,
         dtype="int16",
         channels=1,
         device=INPUT_DEVICE_ID,
+        callback=capture,
     ) as stream:
         while not stop_event.is_set():
-            data, overflowed = stream.read(block_frames)
+            try:
+                data, capture_time, overflowed = microphone_blocks.get(timeout=0.1)
+            except Empty:
+                continue
 
-            if is_busy.is_set():
+            busy = is_busy.is_set()
+            if busy and not barge_in_enabled:
                 was_busy = True
                 continue
 
-            if was_busy:
+            if busy != was_busy and command is None:
                 wake = WakeDetector(model, rate, block_seconds)
                 command = None
                 command_with_wake = None
@@ -643,9 +696,27 @@ def listen():
                 command_stream = None
                 silence_blocks = 0
                 blocks = 0
-                was_busy = False
+                was_busy = busy
 
             block = bytes(data)
+            if echo_cancellation.processor is not None:
+                try:
+                    block = echo_cancellation.process(block, capture_rate, capture_time)
+                except Exception as error:
+                    logger.error("Ошибка AEC3 (%s). Перебивание выключено до перезапуска клиента",
+                                 type(error).__name__)
+                    barge_in_enabled = False
+                    echo_cancellation.close()
+                    wake = WakeDetector(model, rate, block_seconds)
+                    recent_audio.clear()
+                    continue
+            elif rate != capture_rate:
+                samples = np.frombuffer(block, dtype="<i2").astype(np.float32)
+                block = echo_cancellation._resample(samples, capture_rate).clip(-32768, 32767).astype("<i2").tobytes()
+            if overflowed:
+                logger.warning("Пропущены аудиоблоки микрофона, сбрасываем детектор обращения")
+                wake = WakeDetector(model, rate, block_seconds)
+                recent_audio.clear()
 
             samples = np.frombuffer(
                 block,
@@ -657,9 +728,22 @@ def listen():
             )
 
             if command is None:
+                # Тихий остаток эха не должен превращаться в обращение из узкого словаря.
+                if busy and level < SILENCE_RMS:
+                    block = bytes(len(block))
                 recent_audio.append(block)
                 text, complete, general_match = wake.accept(block)
                 if text:
+                    if busy:
+                        with busy_lock:
+                            if active_reply is not None:
+                                active_reply.cancel()
+                            is_busy.clear()
+                        sd.stop()
+                        visualizer.set_amplitude(0.0)
+                        visualizer.set_waiting(False)
+                        was_busy = False
+                        logger.info("Ответ прерван по слову активации, принимаю новую команду")
                     command_started = perf_counter()
                     last_speech = command_started
                     logger.info("Слово активации распознано (%s), начало записи команды",
@@ -800,3 +884,6 @@ if __name__ == "__main__":
     finally:
         stop_event.set()
         listener_thread.join(timeout=1.0)
+        if active_reply is not None:
+            active_reply.cancel()
+        echo_cancellation.close()

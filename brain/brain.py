@@ -3,7 +3,7 @@ from werkzeug.serving import is_running_from_reloader
 from pathlib import Path
 from queue import SimpleQueue
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import Event, Thread
 from time import perf_counter
 import base64
 import os
@@ -53,6 +53,7 @@ def first_complete_sentence(text: str) -> str:
 def stream_chat(user_text: str, *, chunked_audio: bool, live_audio: bool = False):
     """Передаёт фрагменты текста сразу и готовый WAV после синтеза."""
     events = SimpleQueue()
+    disconnected = Event()
 
     def encode_audio(text: str, language: str) -> str:
         with TemporaryDirectory() as directory:
@@ -77,6 +78,8 @@ def stream_chat(user_text: str, *, chunked_audio: bool, live_audio: bool = False
 
             def on_pcm(samples):
                 nonlocal first_sent
+                if disconnected.is_set():
+                    raise ConnectionAbortedError("Клиент отключился")
                 if not first_sent:
                     app.logger.info("Fish Audio: первый блок PCM за %.2f с", perf_counter() - started)
                     first_sent = True
@@ -105,6 +108,8 @@ def stream_chat(user_text: str, *, chunked_audio: bool, live_audio: bool = False
 
         def on_text(delta):
             nonlocal pending, first_sentence, first_worker, draft, sent_chars
+            if disconnected.is_set():
+                raise ConnectionAbortedError("Клиент отключился")
             events.put({"type": "delta", "text": delta})
             if live_audio:
                 draft += delta
@@ -124,6 +129,12 @@ def stream_chat(user_text: str, *, chunked_audio: bool, live_audio: bool = False
 
         try:
             answer = ask_jarvis(user_text, on_text=on_text)
+            if disconnected.is_set():
+                if live_audio:
+                    phrases.put(None)
+                if first_worker is not None:
+                    first_worker.join()
+                return
             agent_finished = perf_counter()
             events.put({"type": "text_done", "text": answer})
             stage = "синтез речи"
@@ -173,8 +184,11 @@ def stream_chat(user_text: str, *, chunked_audio: bool, live_audio: bool = False
 
     def events_as_lines():
         Thread(target=generate_answer, daemon=True).start()
-        while (event := events.get()) is not None:
-            yield json.dumps(event, ensure_ascii=False) + "\n"
+        try:
+            while (event := events.get()) is not None:
+                yield json.dumps(event, ensure_ascii=False) + "\n"
+        finally:
+            disconnected.set()
 
     return Response(
         events_as_lines(), mimetype="application/x-ndjson",
