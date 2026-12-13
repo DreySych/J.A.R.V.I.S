@@ -1,8 +1,12 @@
+from __future__ import annotations
+
 import os
 import sys
 import json
 import logging
 import re
+from time import perf_counter
+from typing import Callable
 
 import openai
 from dotenv import load_dotenv
@@ -69,7 +73,22 @@ def to_api_items(messages):
             items.append({"role": m["role"], "content": m["content"]})
     return items
 
-def ask_jarvis(user_text: str) -> str:
+def _create_model_response(on_text: Callable[[str], None] | None = None, **kwargs):
+    if on_text is None:
+        return client.responses.create(**kwargs)
+
+    with client.responses.create(stream=True, **kwargs) as stream:
+        for event in stream:
+            if event.type == "response.output_text.delta":
+                on_text(event.delta)
+            elif event.type in ("response.completed", "response.incomplete"):
+                return event.response
+            elif event.type in ("response.failed", "error"):
+                raise RuntimeError(f"Поток модели завершился событием {event.type}")
+    raise RuntimeError("Поток модели завершился без результата")
+
+
+def ask_jarvis(user_text: str, *, on_text: Callable[[str], None] | None = None) -> str:
     """Обрабатывает запрос с текущим реестром модулей и встроенными инструментами."""
 
     if not user_text or not user_text.strip():
@@ -97,8 +116,20 @@ def ask_jarvis(user_text: str) -> str:
         is_last = iteration == max_iterations - 1
         logger.info("Запрос %s → Yandex AI Studio /responses, модель %s, шаг %d",
                     turn, YANDEX_CLOUD_MODEL, iteration + 1)
+        model_started = perf_counter()
+        first_text = True
+
+        def publish(delta: str) -> None:
+            nonlocal first_text
+            if first_text and delta.strip():
+                logger.info("Запрос %s: первый текст модели на шаге %d за %.3f с",
+                            turn, iteration + 1, perf_counter() - model_started)
+                first_text = False
+            on_text(delta)
+
         try:
-            response = client.responses.create(
+            response = _create_model_response(
+                publish if on_text is not None else None,
                 model=f"gpt://{YANDEX_CLOUD_FOLDER}/{YANDEX_CLOUD_MODEL}",
                 temperature=0.4,
                 instructions=build_instructions(_memory),
@@ -111,6 +142,8 @@ def ask_jarvis(user_text: str) -> str:
             logger.error("Запрос %s: сбой Yandex AI Studio (%s), статус %s",
                          turn, type(e).__name__, getattr(e, "status_code", None) or "не получен")
             raise
+        logger.info("Запрос %s: шаг модели %d занял %.3f с",
+                    turn, iteration + 1, perf_counter() - model_started)
 
         output_text = getattr(response, "output_text", "")
 
@@ -127,6 +160,7 @@ def ask_jarvis(user_text: str) -> str:
                     conversation.append({"role": "assistant", "content": output_text})
 
                 for item in calls:
+                    tool_started = perf_counter()
                     call_id = getattr(item, "call_id", "")
                     name = getattr(item, "name", "")
                     arguments_str = getattr(item, "arguments", "")
@@ -169,6 +203,8 @@ def ask_jarvis(user_text: str) -> str:
                         tool_calls_done += 1 if not result.startswith("Ошибка") else 0
 
                     result = str(result)
+                    logger.info("Запрос %s: инструмент %s занял %.3f с",
+                                turn, name, perf_counter() - tool_started)
                     if name in tool_registry and result.startswith(("Ошибка", "Отклонено")):
                         logger.warning("Запрос %s, инструмент %s: вызов завершился ошибкой или был отклонён", turn, name)
 

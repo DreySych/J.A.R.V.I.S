@@ -4,7 +4,9 @@ import io
 from math import gcd
 from pathlib import Path
 from threading import Lock
+from typing import BinaryIO
 
+import numpy as np
 import soundfile as sf
 from scipy.signal import resample_poly
 
@@ -69,6 +71,42 @@ def transcribe_wav(wav_data: bytes) -> str:
         recognizer.reset_state()
         result = recognizer.transcribe_partial(torch.from_numpy(samples), final=True)
         return result["e2e"].text.strip()
+    finally:
+        _lock.release()
+
+
+def transcribe_stream(stream: BinaryIO, rate: int) -> str:
+    """Распознаёт поток моно PCM16, не ожидая окончания всей записи."""
+    if not 8000 <= rate <= 96000:
+        raise InvalidAudio("Неподдерживаемая частота дискретизации")
+    if not _lock.acquire(blocking=False):
+        raise RecognizerBusy
+    try:
+        recognizer = _get_recognizer()
+        import torch
+
+        model_rate = recognizer.sample_rate
+        divisor = gcd(rate, model_rate)
+        # 320 мс входного PCM. Полные блоки содержат целое число периодов
+        # передискретизации при стандартных частотах микрофона.
+        period = rate // divisor
+        block_bytes = 2 * period * max(1, round(0.32 * rate / period))
+        total_bytes = 0
+        parts = []
+        recognizer.reset_state()
+        while chunk := stream.read(block_bytes):
+            total_bytes += len(chunk)
+            if len(chunk) % 2 or total_bytes > rate * 2 * MAX_AUDIO_SECONDS:
+                raise InvalidAudio("Некорректный PCM16 или превышена длительность записи")
+            samples = np.frombuffer(chunk, dtype="<i2").astype(np.float32) / 32768
+            if rate != model_rate:
+                samples = resample_poly(samples, model_rate // divisor, period)
+            result = recognizer.transcribe_partial(torch.from_numpy(samples))
+            parts.append(result["e2e"].text)
+        if not total_bytes:
+            raise InvalidAudio("Пустая запись")
+        parts.append(recognizer.flush()["e2e"].text)
+        return "".join(parts).strip()
     finally:
         _lock.release()
 

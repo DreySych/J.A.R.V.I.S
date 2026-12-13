@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 import logging
@@ -5,10 +6,10 @@ import math
 import os
 import re
 import threading
-import wave
 from collections import deque
 from contextlib import contextmanager
 from pathlib import Path
+from queue import Empty, Queue
 from time import perf_counter
 
 import numpy as np
@@ -44,10 +45,18 @@ OUTPUT_DEVICE_ID = None
 BLOCK_SECONDS = 0.25
 SILENCE_RMS = 500
 SILENCE_SECONDS = 2
+GIGAAM_BLOCK_SECONDS = 0.1
+GIGAAM_TRAILING_SILENCE = 0.6
+GIGAAM_MIN_VOICED_SECONDS = 0.3
 MAX_COMMAND_SECONDS = 15
 
-WAKE_WORDS = ("джарвис", "жарвис", "джарвиз")
-ASR_WAKE_WORD = re.compile(r"^(?:(?:эй|hey)[\s,]+)?(?:джарвис|жарвис|джарвиз|jarvis)\b[\s,.!:?—-]*", re.I)
+WAKE_PATTERN = r"(?:(?:дж|ж)ар\s+ви[сз]|джарвис|жарвис|джарвиз|jarvis)"
+ASR_WAKE_WORD = re.compile(rf"^(?:(?:эй|hey|привет|слушай)[\s,]+)?{WAKE_PATTERN}\b[\s,.!:?—-]*", re.I)
+WAKE_IN_TEXT = re.compile(rf"\b{WAKE_PATTERN}\b[\s,.!:?—-]*", re.I)
+WAKE_GRAMMAR = ("джарвис", "эй джарвис", "джар вис", "жар вис", "джар виз", "жар виз",
+                "джервис", "слушай", "сервис", "денис", "[unk]")
+WAKE_GRAMMAR_MATCH = re.compile(r"^(?:эй )?джарвис(?: \[unk\])?$")
+WAKE_DECOY = re.compile(r"\b(?:сервис\w*|денис\w*)\b", re.I)
 
 AMPLITUDE_GAIN = 6.5
 
@@ -74,15 +83,12 @@ def timed_stage(name):
 
 
 def has_wake_word(text):
-    return any(word in text for word in WAKE_WORDS)
+    return WAKE_IN_TEXT.search(text) is not None
 
 
 def text_after_wake(text):
-    for word in WAKE_WORDS:
-        if word in text:
-            return text.split(word, 1)[1].strip()
-
-    return ""
+    match = WAKE_IN_TEXT.search(text)
+    return text[match.end():].strip() if match else ""
 
 
 def is_valid_command(text):
@@ -92,10 +98,38 @@ def is_valid_command(text):
     if not normalized:
         return False
 
-    return not all(
-        word.strip(punctuation) in WAKE_WORDS
-        for word in normalized.split()
-    )
+    while match := ASR_WAKE_WORD.match(normalized):
+        normalized = normalized[match.end():].strip(punctuation)
+    return bool(normalized)
+
+
+class WakeDetector:
+    """Сверяет свободное распознавание с отдельным словарём активации."""
+
+    def __init__(self, model, rate, block_seconds):
+        self.general = KaldiRecognizer(model, rate)
+        grammar = [phrase for phrase in WAKE_GRAMMAR
+                   if all(model.vosk_model_find_word(word) >= 0 for word in phrase.split())]
+        self.keyword = KaldiRecognizer(model, rate, json.dumps(grammar, ensure_ascii=False))
+        self.confirm_blocks = math.ceil(0.3 / block_seconds)
+        self.matches = 0
+
+    def accept(self, block):
+        """Возвращает совпадение, признак конца фразы и источник совпадения."""
+        complete = self.general.AcceptWaveform(block)
+        result = self.general.Result() if complete else self.general.PartialResult()
+        text = json.loads(result).get("text" if complete else "partial", "")
+        keyword_complete = self.keyword.AcceptWaveform(block)
+        result = self.keyword.Result() if keyword_complete else self.keyword.PartialResult()
+        candidate = json.loads(result).get("text" if keyword_complete else "partial", "")
+        self.matches = self.matches + 1 if WAKE_GRAMMAR_MATCH.fullmatch(candidate) else 0
+        if has_wake_word(text):
+            return text, complete, True
+        if self.matches >= self.confirm_blocks and not WAKE_DECOY.search(text):
+            return candidate, complete, False
+        if complete:
+            self.matches = 0
+        return "", complete, False
 
 
 def screen_glow(enabled=True):
@@ -114,7 +148,7 @@ def play_request_signal():
         return False
 
 
-def speak(audio_path):
+def speak(audio_path, speech_ended=None):
     preparation_started = perf_counter()
     data, rate = sf.read(
         audio_path,
@@ -207,6 +241,9 @@ def speak(audio_path):
                     if not started_playback:
                         logger.info("От открытия аудиопотока до начала звука — %.3f с",
                                     perf_counter() - stream_started)
+                        if speech_ended is not None:
+                            logger.info("От конца фразы до начала озвучки — %.3f с",
+                                        perf_counter() - speech_ended)
                         screen_glow(False)
                         visualizer.set_waiting(False)
                         started_playback = True
@@ -225,57 +262,228 @@ def speak(audio_path):
         visualizer.set_amplitude(0.0)
 
 
-def ask_brain(query):
+def speak_pcm(audio_queue, rate, speech_ended):
+    """Воспроизводит блоки PCM через один аудиопоток с коротким буфером."""
+    pending = deque()
+    buffered_samples = 0
+    ended = False
+    while buffered_samples < rate * 0.12 and not stop_event.is_set():
+        packet = audio_queue.get()
+        if packet is None:
+            ended = True
+            break
+        samples = np.frombuffer(packet, dtype="<i2")
+        pending.append(samples)
+        buffered_samples += len(samples)
+    if not pending or stop_event.is_set():
+        return
+
+    finished = threading.Event()
+    first_dac_time = None
+    amplitude = 0.0
+    underflows = 0
+
+    def callback(outdata, frames, timing, status):
+        nonlocal ended, first_dac_time, amplitude, underflows
+        if stop_event.is_set():
+            raise sd.CallbackAbort
+        output = outdata[:, 0]
+        output.fill(0)
+        written = 0
+        while written < frames:
+            if not pending:
+                if ended:
+                    break
+                try:
+                    packet = audio_queue.get_nowait()
+                except Empty:
+                    underflows += 1
+                    break
+                if packet is None:
+                    ended = True
+                    break
+                pending.append(np.frombuffer(packet, dtype="<i2"))
+            samples = pending.popleft()
+            count = min(len(samples), frames - written)
+            output[written:written + count] = samples[:count]
+            written += count
+            if count < len(samples):
+                pending.appendleft(samples[count:])
+        if first_dac_time is None and written:
+            voiced = np.flatnonzero(np.abs(output[:written].astype(np.int32)) > 64)
+            if voiced.size:
+                first_dac_time = timing.outputBufferDacTime + voiced[0] / rate
+        rms = np.linalg.norm(output.astype(np.float32)) / (math.sqrt(frames) * 32768)
+        amplitude = math.tanh(rms * AMPLITUDE_GAIN)
+        if ended and not pending:
+            raise sd.CallbackStop
+
+    announced = False
+    with sd.OutputStream(samplerate=rate, channels=1, dtype="int16", device=OUTPUT_DEVICE_ID,
+                         blocksize=rate // 50, callback=callback, finished_callback=finished.set) as stream:
+        while not finished.is_set():
+            if stop_event.is_set():
+                stream.abort()
+                break
+            if not announced and first_dac_time is not None:
+                delay = first_dac_time - stream.time
+                if delay <= 0:
+                    if speech_ended is not None:
+                        logger.info("От конца фразы до начала озвучки — %.3f с",
+                                    perf_counter() - speech_ended + delay)
+                    screen_glow(False)
+                    visualizer.set_waiting(False)
+                    announced = True
+            if announced:
+                visualizer.set_amplitude(amplitude)
+            finished.wait(0.01)
+    if underflows:
+        logger.info("Поток Fish Audio: буфер опустел в %d блоках воспроизведения", underflows)
+
+
+def _read_chat_stream(response, speech_ended, on_audio=None):
+    """Показывает фрагменты ответа и возвращает готовое аудио."""
+    printing = False
+    try:
+        for line in response.iter_lines(chunk_size=None):
+            if stop_event.is_set():
+                return None
+            if not line:
+                continue
+            event = json.loads(line)
+            kind = event["type"]
+            if kind == "delta":
+                text = event["text"]
+                if not printing and not any(char.isalnum() for char in text):
+                    continue
+                if not printing:
+                    if speech_ended is not None:
+                        logger.info("От конца фразы до первого текста LLM — %.3f с",
+                                    perf_counter() - speech_ended)
+                    print("J.A.R.V.I.S. › ", end="", flush=True)
+                    printing = True
+                print(text, end="", flush=True)
+            elif kind == "text_done":
+                if printing:
+                    print(flush=True)
+                    printing = False
+                else:
+                    print("J.A.R.V.I.S. › " + event["text"], flush=True)
+                if speech_ended is not None:
+                    logger.info("От конца фразы до готового текста ответа — %.3f с",
+                                perf_counter() - speech_ended)
+            elif kind == "audio":
+                return base64.b64decode(event["wav"], validate=True)
+            elif kind == "audio_chunk" and on_audio is not None:
+                on_audio(base64.b64decode(event["wav"], validate=True))
+            elif kind == "audio_pcm" and on_audio is not None:
+                pcm = base64.b64decode(event["pcm"], validate=True)
+                if pcm and len(pcm) % 2 == 0:
+                    on_audio(pcm, rate=int(event["rate"]))
+            elif kind == "audio_done":
+                return None
+            elif kind == "error":
+                logger.warning("Сервер прервал ответ: %s", event["message"])
+                return None
+        logger.warning("Поток завершился без WAV")
+        return None
+    finally:
+        if printing:
+            print(flush=True)
+
+
+def ask_brain(query, speech_ended=None, on_audio=None):
     try:
         logger.info("Отправка команды на %s: %r", SERVER_URL, query)
+        accept = "audio/wav" if os.getenv("JARVIS_LLM_STREAM") == "0" else "application/x-ndjson"
+        headers = {"Accept": accept}
+        if on_audio is not None and accept == "application/x-ndjson":
+            headers["X-Jarvis-Stream-Audio"] = "pcm"
         with timed_stage(f"POST {SERVER_URL}"):
-            response = requests.post(
+            with requests.post(
                 SERVER_URL,
                 json={"text": query},
+                headers=headers,
                 timeout=(2, 60),
-            )
-            response.raise_for_status()
-
-    except requests.RequestException:
+                stream=True,
+            ) as response:
+                response.raise_for_status()
+                content_type = response.headers.get("Content-Type", "").partition(";")[0].lower()
+                if content_type == "application/x-ndjson":
+                    audio = _read_chat_stream(response, speech_ended, on_audio)
+                elif content_type.startswith("audio/"):
+                    audio = response.content
+                else:
+                    logger.warning("Неожиданный тип ответа сервера: %s", content_type or "не указан")
+                    return None
+    except (requests.RequestException, ValueError, KeyError, TypeError):
         return None
 
-    if stop_event.is_set():
-        return None
-
-    content_type = response.headers.get(
-        "Content-Type", ""
-    ).lower()
-
-    if not content_type.startswith("audio/"):
-        logger.warning("Сервер вернул ответ без аудио (%s)", content_type or "тип не указан")
+    if not audio or stop_event.is_set():
         return None
 
     with timed_stage("Сохранение ответа"):
-        RESPONSE_PATH.write_bytes(response.content)
+        RESPONSE_PATH.write_bytes(audio)
 
     return RESPONSE_PATH
 
 
-def cook(query):
+def wait_for_request_signal(signal_started):
+    if signal_started:
+        try:
+            with timed_stage("Ожидание окончания сигнала запроса"):
+                sd.wait()
+        except sd.PortAudioError:
+            pass
+
+
+def cook(query, speech_ended=None):
     started = perf_counter()
     try:
         logger.info("Обработка запроса — начало")
 
         visualizer.set_waiting(True)
         signal_started = play_request_signal()
+        audio_queue = Queue()
+        player = None
+
+        def play_chunks(rate):
+            first = True
+            try:
+                if rate is not None:
+                    if signal_started:
+                        sd.stop()
+                    speak_pcm(audio_queue, rate, speech_ended)
+                    return
+                wait_for_request_signal(signal_started)
+                while (audio := audio_queue.get()) is not None and not stop_event.is_set():
+                    speak(io.BytesIO(audio), speech_ended if first else None)
+                    first = False
+            except Exception:
+                logger.exception("Ошибка потоковой озвучки")
+
+        def queue_audio(audio, rate=None):
+            nonlocal player
+            audio_queue.put_nowait(audio)
+            if player is None:
+                if speech_ended is not None:
+                    logger.info("От конца фразы до получения первого аудио — %.3f с",
+                                perf_counter() - speech_ended)
+                player = threading.Thread(target=play_chunks, args=(rate,), daemon=True)
+                player.start()
+
         try:
-            audio_path = ask_brain(query)
+            audio_path = ask_brain(query, speech_ended, on_audio=queue_audio)
         finally:
-            if signal_started:
-                try:
-                    with timed_stage("Ожидание окончания сигнала после HTTP"):
-                        sd.wait()
-                except sd.PortAudioError:
-                    pass
+            if player is None:
+                wait_for_request_signal(signal_started)
+            else:
+                audio_queue.put_nowait(None)
+                player.join()
 
         if audio_path and not stop_event.is_set():
             with timed_stage("Озвучка ответа"):
-                speak(audio_path)
+                speak(audio_path, speech_ended)
 
     except Exception:
         logger.exception("Ошибка обработки ответа")
@@ -288,7 +496,7 @@ def cook(query):
         is_busy.clear()
 
 
-def cook_async(query):
+def cook_async(query, speech_ended=None):
     with busy_lock:
         if is_busy.is_set() or stop_event.is_set():
             return
@@ -297,32 +505,60 @@ def cook_async(query):
 
     threading.Thread(
         target=cook,
-        args=(query,),
+        args=(query, speech_ended),
         daemon=True,
     ).start()
 
 
-def transcribe_command(blocks, rate):
-    """Отправляет запись команды на ноутбук с GigaAM."""
-    buffer = io.BytesIO()
-    with wave.open(buffer, "wb") as file:
-        file.setparams((1, 2, rate, 0, "NONE", "not compressed"))
-        file.writeframes(b"".join(blocks))
-    try:
-        with timed_stage("Распознавание команды GigaAM"):
+class CommandStream:
+    """Передаёт PCM на сервер параллельно с захватом микрофона."""
+
+    def __init__(self, blocks, rate):
+        self.rate = rate
+        self.blocks = Queue()
+        self.finished = threading.Event()
+        self.text = ""
+        for block in blocks:
+            self.push(block)
+        threading.Thread(target=self._send, daemon=True).start()
+
+    def push(self, block):
+        if not self.finished.is_set():
+            self.blocks.put_nowait(block)
+
+    def _packets(self):
+        while not stop_event.is_set():
+            try:
+                block = self.blocks.get(timeout=3)
+            except Empty:
+                return
+            if block is None:
+                return
+            yield block
+
+    def _send(self):
+        try:
             response = requests.post(
-                SERVER_URL.rsplit("/", 1)[0] + "/transcribe",
-                data=buffer.getvalue(),
-                headers={"Content-Type": "audio/wav"},
-                timeout=(2, 8),
+                SERVER_URL.rsplit("/", 1)[0] + "/transcribe/stream",
+                data=self._packets(),
+                headers={"Content-Type": "application/octet-stream", "X-Audio-Sample-Rate": str(self.rate)},
+                timeout=(1, 2),
             )
             response.raise_for_status()
             text = response.json().get("text", "").strip()
             wake = ASR_WAKE_WORD.match(text)
-            return text[wake.end():].strip() if wake else text
-    except (requests.RequestException, ValueError, AttributeError):
-        logger.warning("GigaAM недоступен. Используем распознавание Vosk.")
-        return ""
+            self.text = text[wake.end():].strip() if wake else text
+        except (requests.RequestException, ValueError, AttributeError) as error:
+            logger.warning("Поток GigaAM завершился ошибкой (%s)", type(error).__name__)
+        finally:
+            self.finished.set()
+
+    def finish(self):
+        self.push(None)
+        if not self.finished.wait(1.2):
+            logger.warning("GigaAM не успел завершить фразу. Используем Vosk.")
+            return ""
+        return self.text
 
 
 def listen():
@@ -344,26 +580,28 @@ def listen():
 
     rate = int(mic["default_samplerate"])
 
-    block_frames = int(rate * BLOCK_SECONDS)
+    use_gigaam = os.getenv("JARVIS_ASR") == "gigaam"
+    block_seconds = GIGAAM_BLOCK_SECONDS if use_gigaam else BLOCK_SECONDS
+    block_frames = int(rate * block_seconds)
 
     max_blocks = max(
         1,
-        int(MAX_COMMAND_SECONDS / BLOCK_SECONDS),
+        math.ceil(MAX_COMMAND_SECONDS / block_seconds),
     )
 
-    wake = KaldiRecognizer(model, rate)
+    wake = WakeDetector(model, rate, block_seconds)
     command = None
+    command_with_wake = None
 
-    leftover = ""
     command_parts = []
+    parts_with_wake = []
 
     silence_blocks = 0
     blocks = 0
 
     was_busy = False
-    use_gigaam = os.getenv("JARVIS_ASR") == "gigaam"
-    recent_audio = deque(maxlen=math.ceil(4 / BLOCK_SECONDS))
-    command_audio = []
+    recent_audio = deque(maxlen=math.ceil(4 / block_seconds))
+    command_stream = None
 
     logger.info("Микрофон %s готов, жду слово активации", mic["name"])
 
@@ -382,17 +620,16 @@ def listen():
                 continue
 
             if was_busy:
-                wake = KaldiRecognizer(model, rate)
+                wake = WakeDetector(model, rate, block_seconds)
                 command = None
-                leftover = ""
+                command_with_wake = None
                 command_parts = []
+                parts_with_wake = []
                 recent_audio.clear()
-                command_audio = []
+                command_stream = None
                 silence_blocks = 0
                 blocks = 0
                 was_busy = False
-
-                continue
 
             block = bytes(data)
 
@@ -406,35 +643,34 @@ def listen():
             )
 
             if command is None:
-                if use_gigaam:
-                    recent_audio.append(block)
-                if wake.AcceptWaveform(block):
-                    text = json.loads(
-                        wake.Result()
-                    ).get("text", "")
+                recent_audio.append(block)
+                text, complete, general_match = wake.accept(block)
+                if text:
+                    command_started = perf_counter()
+                    last_speech = command_started
+                    logger.info("Слово активации распознано (%s), начало записи команды",
+                                "основной словарь" if general_match else "словарь активации")
+                    screen_glow(True)
 
-                    if has_wake_word(text):
-                        command_audio = list(recent_audio)
-                        command_started = perf_counter()
-                        logger.info("Слово активации распознано, начало записи команды")
-                        screen_glow(True)
+                    command = wake.general if general_match else KaldiRecognizer(model, rate)
+                    command_with_wake = wake.general if not general_match and not complete else None
+                    heard_command = general_match and bool(text_after_wake(text))
+                    voiced_blocks = 0
+                    command_parts = [text] if general_match and complete else []
+                    if use_gigaam:
+                        command_stream = CommandStream(recent_audio, rate)
 
-                        command = KaldiRecognizer(
-                            model,
-                            rate,
-                        )
-
-                        leftover = text_after_wake(text)
-                        command_parts = []
-
-                        silence_blocks = 0
-                        blocks = 0
+                    silence_blocks = 0
+                    blocks = 0
+                if complete or command is not None:
                     recent_audio.clear()
 
                 continue
 
-            if use_gigaam:
-                command_audio.append(block)
+            if command_stream is not None:
+                command_stream.push(block)
+            if command_with_wake is not None and command_with_wake.AcceptWaveform(block):
+                parts_with_wake.append(json.loads(command_with_wake.Result()).get("text", ""))
             if command.AcceptWaveform(block):
                 part = json.loads(
                     command.Result()
@@ -442,23 +678,25 @@ def listen():
 
                 if part:
                     command_parts.append(part)
+                    heard_command |= is_valid_command(part)
 
             blocks += 1
 
             if level > SILENCE_RMS:
                 silence_blocks = 0
+                voiced_blocks += 1
+                heard_command |= voiced_blocks * block_seconds >= GIGAAM_MIN_VOICED_SECONDS
+                last_speech = perf_counter()
             else:
                 silence_blocks += 1
 
-            finished = (
-                silence_blocks * BLOCK_SECONDS
-                >= SILENCE_SECONDS
-                or blocks >= max_blocks
-            )
+            tail_seconds = GIGAAM_TRAILING_SILENCE if use_gigaam and heard_command else SILENCE_SECONDS
+            finished = silence_blocks >= math.ceil(tail_seconds / block_seconds) or blocks >= max_blocks
 
             if not finished:
                 continue
 
+            endpoint_time = perf_counter()
             tail = json.loads(
                 command.FinalResult()
             ).get("text", "")
@@ -466,33 +704,45 @@ def listen():
             query = " ".join(
                 part
                 for part in (
-                    leftover,
                     *command_parts,
                     tail,
                 )
                 if part
             ).strip()
+            if has_wake_word(query):
+                query = text_after_wake(query)
+            if command_with_wake is not None:
+                parts_with_wake.append(json.loads(command_with_wake.FinalResult()).get("text", ""))
+                # Сохраняем слова, произнесённые слитно с именем, если Vosk распознал границу.
+                buffered_query = text_after_wake(" ".join(parts_with_wake))
+                if buffered_query:
+                    query = buffered_query
             request_text = "Джарвис " + query
-            if use_gigaam:
-                recognized = transcribe_command(command_audio, rate)
+            if command_stream is not None:
+                recognized = command_stream.finish()
                 if is_valid_command(recognized):
                     query = request_text = recognized
-                command_audio = []
+                else:
+                    logger.info("Используем локальную расшифровку Vosk")
+                command_stream = None
+            logger.info("От последнего звука до текста — %.3f с (конец фразы %.3f с)",
+                        perf_counter() - last_speech, endpoint_time - last_speech)
 
             command = None
-            leftover = ""
+            command_with_wake = None
             command_parts = []
+            parts_with_wake = []
 
             silence_blocks = 0
             blocks = 0
 
-            wake = KaldiRecognizer(model, rate)
+            wake = WakeDetector(model, rate, block_seconds)
 
             valid = is_valid_command(query)
             logger.info("Запись и распознавание команды — %.3f с (%s)",
                         perf_counter() - command_started, "принята" if valid else "пустая")
             if valid:
-                cook_async(request_text)
+                cook_async(request_text, last_speech)
             else:
                 screen_glow(False)
 

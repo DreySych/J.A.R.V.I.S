@@ -30,6 +30,8 @@ pywebview
 torch
 torchaudio
 piper-tts
+websockets>=14.2
+msgpack>=1
 librosa
 
 # Нормализация текста для озвучки
