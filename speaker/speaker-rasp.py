@@ -283,11 +283,11 @@ def speak_pcm(audio_queue, rate, speech_ended):
 
     finished = threading.Event()
     first_dac_time = None
-    amplitude = 0.0
+    amplitude_timeline = deque()
     underflows = 0
 
     def callback(outdata, frames, timing, status):
-        nonlocal ended, first_dac_time, amplitude, underflows
+        nonlocal ended, first_dac_time, underflows
         if stop_event.is_set():
             raise sd.CallbackAbort
         output = outdata[:, 0]
@@ -317,7 +317,8 @@ def speak_pcm(audio_queue, rate, speech_ended):
             if voiced.size:
                 first_dac_time = timing.outputBufferDacTime + voiced[0] / rate
         rms = np.linalg.norm(output.astype(np.float32)) / (math.sqrt(frames) * 32768)
-        amplitude = math.tanh(rms * AMPLITUDE_GAIN)
+        amplitude_timeline.append((timing.outputBufferDacTime + frames / (2 * rate),
+                                   math.tanh(rms * AMPLITUDE_GAIN)))
         if ended and not pending:
             raise sd.CallbackStop
 
@@ -338,6 +339,16 @@ def speak_pcm(audio_queue, rate, speech_ended):
                     visualizer.set_waiting(False)
                     announced = True
             if announced:
+                audible_time = stream.time
+                while len(amplitude_timeline) > 1 and amplitude_timeline[1][0] <= audible_time:
+                    amplitude_timeline.popleft()
+                amplitude = 0.0
+                if amplitude_timeline and amplitude_timeline[0][0] <= audible_time:
+                    timestamp, amplitude = amplitude_timeline[0]
+                    if len(amplitude_timeline) > 1:
+                        next_time, next_amplitude = amplitude_timeline[1]
+                        fraction = min(1.0, (audible_time - timestamp) / max(next_time - timestamp, 1e-6))
+                        amplitude += fraction * (next_amplitude - amplitude)
                 visualizer.set_amplitude(amplitude)
             finished.wait(0.01)
     if underflows:
@@ -771,7 +782,7 @@ if __name__ == "__main__":
         fps=30,
         listening_scale=1.24,
         speech_reaction=0.34,
-        speech_response=(16, 7),
+        speech_response=(24, 12),
     )
 
     visualizer.demo_mode = False

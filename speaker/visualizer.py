@@ -510,7 +510,7 @@ class NCSVisualizer:
 
         self.amp += (
             self._speech_envelope - self.amp
-        ) * (1 - math.exp(-14 * dt))
+        ) * (1 - math.exp(-20 * dt))
 
         transition = (
             1 - math.exp(-4 * dt)
