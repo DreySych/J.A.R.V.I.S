@@ -74,7 +74,6 @@ def stream_chat(user_text: str, *, chunked_audio: bool, live_audio: bool = False
 
         def synthesize_live():
             nonlocal first_sent, live_failed
-            from fish_stream import RATE, stream_pcm
 
             def on_pcm(samples):
                 nonlocal first_sent
@@ -85,10 +84,13 @@ def stream_chat(user_text: str, *, chunked_audio: bool, live_audio: bool = False
                             "pcm": base64.b64encode(samples).decode("ascii")})
 
             try:
+                from fish_stream import RATE, stream_pcm
+
                 stream_pcm(phrases, on_pcm)
             except Exception as error:
                 live_failed = True
-                app.logger.warning("Поток Fish Audio прервался (%s)", type(error).__name__)
+                app.logger.warning("Fish Audio PCM: сбой %s первого блока (%s)",
+                                   "после" if first_sent else "до", type(error).__name__)
 
         def synthesize_first():
             nonlocal first_sent
@@ -138,6 +140,7 @@ def stream_chat(user_text: str, *, chunked_audio: bool, live_audio: bool = False
                 if first_worker is not None:
                     first_worker.join()
                 if not first_sent and answer:
+                    app.logger.warning("Fish Audio PCM не прислал аудио. Пробуем Fish Audio WAV.")
                     events.put({"type": "audio_chunk", "wav": encode_audio(answer, detect_tts_language(answer))})
                 elif live_failed:
                     events.put({"type": "error", "message": "Синтез речи прервался"})

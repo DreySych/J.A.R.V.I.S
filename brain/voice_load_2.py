@@ -26,6 +26,7 @@ JARVIS_MODEL_PATH = BASE_DIR / "models" / "piper" / "jarvis-medium.onnx"
 JARVIS_HIGH_MODEL_PATH = JARVIS_MODEL_PATH.with_name("jarvis-high.onnx")
 FISH_TTS_URL = "https://api.fish.audio/v1/tts"
 FISH_JARVIS_VOICE_ID = "41f0953d7a6b4c078445c7e65d620eeb"
+FISH_RETRY_STATUSES = {500, 502, 503, 504}
 
 voice = PiperVoice.load(PIPER_MODEL_PATH)
 _jarvis_voices: dict[Path, PiperVoice] = {}
@@ -186,25 +187,33 @@ def _synthesize_fish_wav(text: str, out_path: str | Path, api_key: str) -> None:
 
 
 def synthesize_wav(text: str, out_path: str | Path, *, language: str = "ru") -> None:
-    """Выбирает тестовый облачный голос и возвращается к Piper при сбое."""
+    """Выбирает Fish Audio и повторяет запрос при временном сбое перед переходом на Piper."""
     setting = {"en": "JARVIS_EN_TTS", "ru": "JARVIS_RU_TTS"}.get(language)
     use_fish = bool(setting and os.getenv(setting) == "fish" and text.strip())
+    local_voice = "Руслан" if language == "ru" else "Jarvis"
     if use_fish:
         api_key = os.getenv("FISH_API_KEY", "").strip()
         if api_key:
             started = perf_counter()
-            try:
-                _synthesize_fish_wav(text, out_path, api_key)
-            except (requests.RequestException, sf.LibsndfileError, ValueError) as error:
-                response = getattr(error, "response", None)
-                status = response.status_code if response is not None else "нет"
-                logger.warning("Fish Audio недоступен (%s, HTTP %s, %.2f с). Используем Piper.",
-                               type(error).__name__, status, perf_counter() - started)
-            else:
-                logger.info("Озвучка Fish Audio заняла %.2f с", perf_counter() - started)
-                return
+            for attempt in (1, 2):
+                try:
+                    _synthesize_fish_wav(text, out_path, api_key)
+                except (requests.RequestException, sf.LibsndfileError, ValueError) as error:
+                    response = getattr(error, "response", None)
+                    status = response.status_code if response is not None else None
+                    reason = f"HTTP {status}" if status is not None else type(error).__name__
+                    if attempt == 1 and (isinstance(error, (requests.Timeout, requests.ConnectionError))
+                                         or status in FISH_RETRY_STATUSES):
+                        logger.warning("Fish Audio WAV [%s]: %s. Повторяем запрос.", language, reason)
+                        continue
+                    logger.warning("Fish Audio WAV [%s]: %s за %.2f с. Используем Piper (%s).",
+                                   language, reason, perf_counter() - started, local_voice)
+                    break
+                else:
+                    logger.info("Озвучка Fish Audio заняла %.2f с", perf_counter() - started)
+                    return
         else:
-            logger.warning("Для Fish Audio не задан FISH_API_KEY. Используем Piper.")
+            logger.warning("Для Fish Audio не задан FISH_API_KEY. Используем Piper (%s).", local_voice)
     if language == "ru":
         text = normalize_for_tts(text)
     synthesize_wav_piper(text, out_path, language=language, prefer_high=use_fish and language == "en")

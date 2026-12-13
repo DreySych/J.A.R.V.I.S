@@ -113,6 +113,8 @@ class NCSVisualizer:
         self._target_separate_glow = 0.0
 
         self.amp = 0.0
+        self._speech_envelope = 0.0
+        self._listening_blend = 0.0
         self.scale = 1.0
         self.time = 0.0
         self.noise_time = 0.0
@@ -436,7 +438,7 @@ class NCSVisualizer:
             1e-7,
         )
 
-        reaction = 0.05 if self.listening else self.speech_reaction
+        reaction = self.speech_reaction + (0.05 - self.speech_reaction) * self._listening_blend
 
         radius = (
             0.6 + self.amp * reaction
@@ -475,6 +477,7 @@ class NCSVisualizer:
         )
 
     def update(self, dt):
+        """Плавно обновляет голосовую огибающую, частицы и переходы состояний."""
         self.time += dt
 
         with self._lock:
@@ -501,20 +504,23 @@ class NCSVisualizer:
                 * math.sin(self.time * 1.3) ** 2
             )
 
-        speed = self.speech_attack if target > self.amp else self.speech_release
+        speed = self.speech_attack if target > self._speech_envelope else self.speech_release
+
+        self._speech_envelope += (target - self._speech_envelope) * (1 - math.exp(-speed * dt))
 
         self.amp += (
-            target - self.amp
-        ) * (1 - math.exp(-speed * dt))
+            self._speech_envelope - self.amp
+        ) * (1 - math.exp(-14 * dt))
 
         transition = (
             1 - math.exp(-4 * dt)
         )
+        self._listening_blend += (float(self.listening) - self._listening_blend) * transition
 
         if not waiting:
             # Медленное дыхание кольца, поверх которого накладывается голос.
-            target_scale = self.listening_scale if self.listening else 1.0
-            target_scale += 0.018 * math.sin(self.time * 2.1)
+            target_scale = 1.0 + (self.listening_scale - 1.0) * self._listening_blend
+            target_scale += 0.012 * math.sin(self.time * 1.5)
             self.scale += (target_scale - self.scale) * transition
 
         self.color += (
@@ -526,14 +532,12 @@ class NCSVisualizer:
             - self._separate_glow
         ) * transition
 
-        if not waiting:
-            self.noise_time += dt * (0.375 + self.amp * 0.9)
-        if not waiting or self.noise is None:
-            self.noise = self._noise(self.noise_time)
+        self.waiting_motion += (float(waiting) - self.waiting_motion) * transition
+        self.noise_time += dt * (0.28 + self.amp * 0.65) * (1 - self.waiting_motion)
+        self.noise = self._noise(self.noise_time)
 
         x, y = self._positions(self.noise)
 
-        self.waiting_motion += (float(waiting) - self.waiting_motion) * (1 - math.exp(-12 * dt))
         if self.waiting_motion > 0.001:
             # Частицы движутся вдоль кольца, сохраняя расстояние до центра.
             angle = np.arctan2(y, x)
@@ -601,6 +605,11 @@ class NCSVisualizer:
         if white:
             self.glow_small.fill(tuple(map(int, accent)), special_flags=pygame.BLEND_RGB_MULT)
 
+        # Свечение следует голосу, а при ожидании мягко проходит волной по кольцу.
+        glow_level = min(255, int(190 + 45 * self.amp + 15 * self.waiting_motion
+                                  * (1 + math.sin(self.time * 2))))
+        self.glow_small.fill((glow_level,) * 3, special_flags=pygame.BLEND_RGB_MULT)
+
         pygame.transform.smoothscale(
             self.glow_small,
             self.glow.get_size(),
@@ -662,7 +671,7 @@ class NCSVisualizer:
                 (0, 0),
             )
         else:
-            pygame.transform.scale(
+            pygame.transform.smoothscale(
                 source,
                 self.output.get_size(),
                 self.output,

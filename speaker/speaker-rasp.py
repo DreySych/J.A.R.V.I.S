@@ -54,7 +54,7 @@ WAKE_PATTERN = r"(?:(?:дж|ж)ар\s+ви[сз]|джарвис|жарвис|д�
 ASR_WAKE_WORD = re.compile(rf"^(?:(?:эй|hey|привет|слушай)[\s,]+)?{WAKE_PATTERN}\b[\s,.!:?—-]*", re.I)
 WAKE_IN_TEXT = re.compile(rf"\b{WAKE_PATTERN}\b[\s,.!:?—-]*", re.I)
 WAKE_GRAMMAR = ("джарвис", "эй джарвис", "джар вис", "жар вис", "джар виз", "жар виз",
-                "джервис", "слушай", "сервис", "денис", "[unk]")
+                "джервис", "слушай", "сервис", "[unk]")
 WAKE_GRAMMAR_MATCH = re.compile(r"^(?:эй )?джарвис(?: \[unk\])?$")
 WAKE_DECOY = re.compile(r"\b(?:сервис\w*|денис\w*)\b", re.I)
 
@@ -129,6 +129,9 @@ class WakeDetector:
             return candidate, complete, False
         if complete:
             self.matches = 0
+            if text or candidate:
+                logger.info("Слово активации не распознано. Итог Vosk: %r, кандидат словаря активации: %r",
+                            text or "нет текста", candidate or "нет кандидата")
         return "", complete, False
 
 
@@ -767,8 +770,8 @@ if __name__ == "__main__":
         dot_count=64,
         fps=30,
         listening_scale=1.24,
-        speech_reaction=0.26,
-        speech_response=(9, 7),
+        speech_reaction=0.34,
+        speech_response=(16, 7),
     )
 
     visualizer.demo_mode = False
