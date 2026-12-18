@@ -20,6 +20,43 @@ spec.loader.exec_module(speaker)
 
 
 class BargeInTests(unittest.TestCase):
+    def test_idle_uses_only_keyword_recognizer_and_reuses_it(self):
+        recognizer = Mock()
+        recognizer.AcceptWaveform.return_value = False
+        recognizer.PartialResult.return_value = '{"partial":"джарвис"}'
+        model = Mock()
+        model.vosk_model_find_word.return_value = 1
+        with patch.object(speaker, "KaldiRecognizer", return_value=recognizer) as factory:
+            wake = speaker.WakeDetector(model, 16000, .1)
+            self.assertEqual(len(factory.call_args.args), 3)
+            self.assertEqual(wake.accept(bytes(3200))[0], "")
+            self.assertEqual(wake.accept(bytes(3200))[0], "")
+            self.assertEqual(wake.accept(bytes(3200))[0], "джарвис")
+            wake.reset()
+            factory.assert_called_once()
+            recognizer.Reset.assert_called_once()
+            self.assertEqual(wake.matches, 0)
+
+    def test_successful_gigaam_never_creates_full_vosk(self):
+        stream = Mock()
+        stream.finish.return_value = "Включи свет"
+        with patch.object(speaker, "KaldiRecognizer") as factory:
+            self.assertEqual(speaker.finish_command([b"audio"], 16000, Mock(), stream), "Включи свет")
+            factory.assert_not_called()
+
+    def test_failed_gigaam_decodes_entire_buffer_with_vosk(self):
+        stream = Mock()
+        stream.finish.return_value = ""
+        recognizer = Mock()
+        recognizer.AcceptWaveform.side_effect = [True, False]
+        recognizer.Result.return_value = '{"text":"джарвис включи"}'
+        recognizer.FinalResult.return_value = '{"text":"свет"}'
+        with patch.object(speaker, "KaldiRecognizer", return_value=recognizer):
+            text = speaker.finish_command([b"wake_and_start", b"tail"], 16000, Mock(), stream)
+        self.assertEqual(text, "включи свет")
+        self.assertEqual([call.args[0] for call in recognizer.AcceptWaveform.call_args_list],
+                         [b"wake_and_start", b"tail"])
+
     def test_client_loads_root_env_and_uses_server_for_both_endpoints(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

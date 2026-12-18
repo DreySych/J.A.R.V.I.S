@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>J.A.R.V.I.S. · Видеовизитка тимлида</title>
+<style>
+  :root { color-scheme: dark; font-family: "Segoe UI", system-ui, sans-serif; background: #080e19; color: #f0f5ff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; }
+  main { width: min(100vw, 177.78dvh); aspect-ratio: 16 / 9; container-type: inline-size; position: relative; }
+  .slide { min-height: 56.25cqw; padding: 5.2cqw 6.4cqw 6.2cqw; background: radial-gradient(ellipse at 92% 10%, #142e49, transparent 56%), #0c1625; position: relative; }
+  .slide[hidden] { display: none; }
+  .kicker { color: #82e4ff; font-weight: 650; letter-spacing: .13em; text-transform: uppercase; font-size: 1.25cqw; margin: 0 0 1.5cqw; }
+  h1, h2, h3, p { margin: 0; }
+  h1 { font-size: 8.3cqw; letter-spacing: -.06em; line-height: .96; }
+  h2 { font-size: 4.45cqw; letter-spacing: -.045em; line-height: 1.04; max-width: 20ch; }
+  h3 { font-size: 2.08cqw; line-height: 1.15; }
+  p, li { font-size: 1.82cqw; line-height: 1.42; }
+  .intro { color: #c1d1e8; font-size: 2.25cqw; max-width: 40ch; margin-top: 1.6cqw; }
+  .muted { color: #bdcce1; }
+  .accent { color: #82e4ff; }
+  .amber { color: #ffd28b; }
+  .hero { position: relative; display: grid; grid-template-columns: 1.25fr 1fr; gap: 3cqw; align-items: center; min-height: 40cqw; }
+  .hero > div { position: relative; z-index: 1; }
+  .byline { margin-top: 3.3cqw; }
+  .byline strong { display: block; font-size: 2.15cqw; }
+  .visualizer { margin: 0; display: grid; justify-items: center; }
+  .visualizer canvas { display: block; width: 100%; aspect-ratio: 1; mix-blend-mode: screen; }
+  .hero .visualizer { position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 38cqw; pointer-events: none; }
+  .visualizer figcaption { position: relative; z-index: 1; }
+  .visualizer canvas[hidden] { display: none; }
+  .visualizer-error { padding: 2cqw; color: #bdcce1; }
+  .visualizer figcaption { color: #bdcce1; font-size: 1.4cqw; text-align: center; }
+  .map { display: grid; grid-template-columns: 1fr auto 1.15fr auto 1fr; align-items: center; gap: 1.1cqw; margin-top: 3.4cqw; }
+  .map > .arrow { text-align: center; }
+  .map-stack { display: grid; gap: .8cqw; }
+  .node { border: 1px solid #416583; background: #182d44; border-radius: .65cqw; padding: 1cqw 1.15cqw; text-align: center; font-size: 1.85cqw; font-weight: 650; }
+  .node.center { color: #a9f0ff; border-color: #78d9ee; background: #184257; padding-block: 2.4cqw; }
+  .node small { display: block; font-size: 1.37cqw; color: #bed0e5; font-weight: 400; margin-top: .4cqw; }
+  .live-controls { display: flex; flex-wrap: wrap; gap: .6cqw; margin-top: 1.6cqw; }
+  .live-controls button:last-child { margin-left: auto; }
+  .live-map { margin-top: 1.45cqw; align-items: stretch; grid-template-columns: 1fr auto 1fr auto 1fr; }
+  .live-map[data-example="school"] { grid-template-columns: .85fr auto .95fr auto 1.6fr; }
+  .live-map .arrow { align-self: center; }
+  .live-card { min-height: 10cqw; padding: 1.25cqw; border: 1px solid #35516e; border-radius: .65cqw; background: #16263a; }
+  .live-card h3 { font-size: 1.65cqw; color: #a7bfd5; }
+  .live-card p { margin-top: .65cqw; visibility: hidden; opacity: 0; transform: translateY(.45cqw); }
+  .live-card.is-revealed p { visibility: visible; opacity: 1; transform: none; transition: opacity .32s, transform .32s; }
+  .live-card.is-current { border-color: #82e4ff; background: #1b384e; box-shadow: 0 0 1.4cqw #63dfff29; }
+  #live-result { border-left: 2px solid #68bfd2; padding-left: .65em; color: #e1f0ff; }
+  .voice-play { display: inline-flex; align-items: center; gap: .65em; margin-top: .9cqw; padding: .32em .85em .32em .4em; border-radius: 999px; color: #e2faff; background: #102e43; border-color: #45869a; }
+  .voice-play[hidden] { display: none; }
+  .voice-play:hover { background: #1a455a; border-color: #82e4ff; }
+  .voice-play-icon { display: grid; place-items: center; width: 1.85em; height: 1.85em; border-radius: 50%; background: #a2f4ff; color: #0b2636; font-size: .9em; }
+  .voice-play-icon::before { content: ""; border-top: .28em solid transparent; border-bottom: .28em solid transparent; border-left: .43em solid currentColor; margin-left: .14em; }
+  .voice-play[data-playing="true"] .voice-play-icon::before { width: .48em; height: .58em; border: 0; border-inline: .16em solid currentColor; margin-left: 0; }
+  .registration-map { grid-template-columns: repeat(3, 1fr auto) 1fr; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.45cqw; margin-top: 3cqw; }
+  .grid.two { grid-template-columns: repeat(2, 1fr); }
+  .card { padding: 1.8cqw; background: #16263a; border: 1px solid #35516e; border-radius: .65cqw; }
+  .contribution { grid-template-columns: 1.32fr 1fr 1fr; }
+  .contribution .card:first-child { border-top: .3cqw solid #82e4ff; background: #173149; }
+  .contribution .role { color: #bdcce1; margin-top: .35em; }
+  .contribution ul { margin: .9em 0 0; padding: 0 0 0 1.15em; }
+  .contribution li + li { margin-top: .5em; }
+  .contribution li::marker { color: #82e4ff; }
+  .contribution .work-status { display: block; font-size: .8em; margin-top: .18em; }
+  .card p { margin-top: .8cqw; }
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: .9cqw; margin: 2.65cqw 0 1.55cqw; }
+  .flow strong { background: #1c344f; border: 1px solid #416583; border-radius: .65cqw; padding: .95cqw 1.15cqw; font-size: 1.55cqw; }
+  .arrow { color: #82e4ff; font-size: 2cqw; }
+  .flow-step { transition: background .35s, color .35s, box-shadow .35s; }
+  .flow-step.is-current { color: #04202b; background: #a2f4ff; border-color: #d0faff; box-shadow: 0 0 1.8cqw #63dfff88; }
+  .node.is-current small { color: #174358; }
+  .architecture-slide { padding-top: 4.1cqw; }
+  .architecture-slide h2 { font-size: 5.2cqw; }
+  .architecture { margin-top: 3cqw; }
+  .architecture .map { margin: 0; align-items: stretch; grid-template-columns: 1fr 8.5cqw 1.25fr 8.5cqw 1fr; }
+  .architecture .map .node { display: grid; align-content: center; min-height: 13cqw; font-size: 2.65cqw; }
+  .architecture .map .node.center { font-size: 3.15cqw; border-width: 2px; }
+  .architecture .node small { font-size: 1.46cqw; margin-top: .6cqw; }
+  .architecture-link { display: grid; gap: .55cqw; align-content: center; color: #c1d9ed; font-size: 1.35cqw; text-align: center; }
+  .architecture-link span { display: grid; justify-items: center; }
+  .architecture-link b { display: block; color: #82e4ff; font-weight: 600; font-size: 3.55cqw; line-height: .78; }
+  .architecture-link span + span b { color: #9eb4d1; }
+  .architecture-details { position: relative; width: 100%; margin: 4cqw 0 0; gap: 1.8cqw; grid-template-columns: .85fr 1.55fr; }
+  .architecture-details::before { content: ""; position: absolute; left: 50%; top: -4cqw; height: 1.8cqw; border-left: 2px solid #72b5cc; }
+  .architecture-details::after { content: ""; position: absolute; left: 17%; right: 32%; top: -2.2cqw; height: 2.2cqw; border: 2px solid #72b5cc; border-bottom: 0; border-radius: .45cqw .45cqw 0 0; pointer-events: none; }
+  .architecture-details .card { padding: 1.6cqw 2cqw; }
+  .architecture-details h3 { font-size: 2.45cqw; }
+  .architecture-details .card p { font-size: 1.65cqw; margin-top: .55cqw; }
+  .memory-types { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.05cqw; margin-top: 1cqw; }
+  .memory-types .node { min-height: 0; padding: 1cqw .5cqw; font-size: 1.6cqw; }
+  .nav-status { display: flex; align-items: center; gap: .9cqw; }
+  .flow-toggle { border-color: transparent; background: transparent; color: #a7bfd5; font-size: max(11px, 1cqw); }
+  .flow-toggle:hover, .flow-toggle:focus-visible { color: #fff; background: #1b2c45; }
+  .voice-demo { display: grid; grid-template-columns: 1fr 1.25fr; gap: 3cqw; align-items: center; margin-top: 2.2cqw; }
+  .voice-demo .visualizer { position: relative; height: 28cqw; align-content: end; }
+  .voice-demo canvas { position: absolute; width: 40cqw; top: 50%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+  .voice-copy p { margin: .85cqw 0 1.2cqw; }
+  .voice-copy { position: relative; z-index: 2; }
+  .voice-steps { display: flex; gap: .65cqw; width: min(100%, 25cqw); margin-bottom: 1.4cqw; }
+  .voice-steps span { flex: 1; min-width: 32px; height: 5px; overflow: hidden; border-radius: 999px; background: #35516e; }
+  .voice-steps i { display: block; width: 100%; height: 100%; background: #82e4ff; transform: scaleX(0); transform-origin: left; }
+  .voice-steps .is-done i { transform: scaleX(1); background: #599eb4; }
+  #voice-state h3 { color: #a2f4ff; font-size: 3.3cqw; }
+  button[aria-pressed="true"] { border-color: #9aebff; background: #254964; }
+  .callout { margin-top: 2.5cqw; padding-left: 1.3cqw; border-left: .25cqw solid #82e4ff; }
+  .quote { margin-top: 2.2cqw; max-width: 30ch; font-size: 3cqw; font-weight: 650; line-height: 1.2; }
+  .caption { margin-top: 2cqw; color: #bdcce1; }
+  .result-slide h2 { max-width: 100%; font-size: 5.2cqw; }
+  .result-layout { display: grid; grid-template-columns: 1fr 1.12fr; gap: 2cqw; margin-top: 3cqw; }
+  .result-panel { padding: 2.4cqw; border: 1px solid #35516e; border-radius: 1.05cqw; }
+  .result-panel h3 { font-size: 2.7cqw; }
+  .result-now { display: grid; align-content: start; gap: 1.45cqw; border-color: #45869a; background: radial-gradient(ellipse at 12% 0%, #1b4660, transparent 85%), #112438; }
+  .result-now p { max-width: 34ch; color: #e0ecfa; }
+  .result-modules { display: flex; flex-wrap: wrap; gap: .6cqw; margin: .3cqw 0 0; padding: 0; list-style: none; }
+  .result-modules li { padding: .4em .65em; border: 1px solid #45869a; border-radius: .45em; color: #e2faff; background: #102e43; font-size: 1.4cqw; }
+  .result-next { border-color: #705a42; background: linear-gradient(140deg, #332b29, #162437 68%); }
+  .result-roadmap { display: grid; gap: 1.1cqw; margin: 1.55cqw 0 0; padding: 0 0 0 1.65cqw; border-left: 1px solid #a98455; list-style: none; }
+  .result-roadmap li { position: relative; }
+  .result-roadmap li::before { content: ""; position: absolute; top: .48em; left: -1.65cqw; width: .6cqw; aspect-ratio: 1; border: 1px solid #ffd28b; border-radius: 50%; background: #332b29; transform: translateX(-50%); }
+  .result-roadmap strong { display: block; color: #f0f5ff; }
+  .result-roadmap span { display: block; margin-top: .15em; color: #bdcce1; font-size: 1.45cqw; }
+  .result-slide .caption { padding-top: 1.05cqw; border-top: 1px solid #35516e; font-size: 1.25cqw; }
+  .balance { display: grid; grid-template-columns: 1.05fr .95fr; align-items: start; gap: 3.2cqw; margin-top: 2.7cqw; }
+  .balance .card + .card { margin-top: 1.05cqw; }
+  code { font: 1.45cqw Consolas, monospace; color: #82e4ff; overflow-wrap: anywhere; }
+  .checklist { margin: 0; padding-left: 1.55cqw; }
+  .checklist li { margin-bottom: .85cqw; }
+  nav { position: absolute; bottom: 1.35cqw; left: 6.4cqw; right: 6.4cqw; display: flex; justify-content: space-between; align-items: center; gap: 1cqw; }
+  .controls { display: flex; gap: .55cqw; }
+  .fullscreen-button { display: grid; place-items: center; }
+  .fullscreen-button svg { width: 1em; height: 1em; }
+  .fullscreen-button .exit-icon,
+  .fullscreen-button[data-fullscreen="true"] .enter-icon { display: none; }
+  .fullscreen-button[data-fullscreen="true"] .exit-icon { display: inline; }
+  button { font: inherit; font-size: max(12px, 1.3cqw); padding: .38cqw .8cqw; border-radius: .4cqw; color: #f0f5ff; background: #1b2c45; border: 1px solid #476786; cursor: pointer; }
+  button:disabled { opacity: .4; cursor: default; }
+  button:focus-visible { outline: 2px solid #82e4ff; outline-offset: 3px; }
+  output { color: #bdcce1; font-size: max(12px, 1.25cqw); }
+  @media (max-aspect-ratio: 4/5) {
+    body { display: block; }
+    main { width: 100%; aspect-ratio: auto; }
+    .slide { min-height: 100dvh; padding: 8cqw 6cqw 16cqw; }
+    .hero, .grid, .grid.two, .balance, .voice-demo { grid-template-columns: 1fr; }
+    h1 { font-size: 13cqw; } h2 { font-size: 8cqw; } h3 { font-size: 4.8cqw; }
+    p, li, .intro, .quote, .byline strong, code { font-size: 4.2cqw; }
+    .kicker, .flow strong, .node, .node small, .visualizer figcaption { font-size: 3.1cqw; }
+    .hero .visualizer { position: static; transform: none; width: min(100%, 63cqw); justify-self: center; }
+    .voice-demo .visualizer { height: auto; }
+    .voice-demo canvas { position: static; width: min(100%, 72cqw); transform: none; }
+    .map, .live-map[data-example="school"] { grid-template-columns: 1fr; }
+    .architecture .map { grid-template-columns: 1fr; }
+    .architecture-slide h2 { font-size: 8cqw; }
+    .architecture .map .node, .architecture .map .node.center { min-height: 16cqw; font-size: 5cqw; }
+    .architecture .node small { font-size: 3.1cqw; }
+    .architecture-link { grid-template-columns: 1fr 1fr; font-size: 3.2cqw; }
+    .architecture-link b { font-size: 5cqw; transform: rotate(90deg); }
+    .architecture-details { width: 100%; }
+    .architecture-details::before, .architecture-details::after { display: none; }
+    .architecture-details .card { padding: 3cqw; }
+    .architecture-details h3 { font-size: 4.8cqw; }
+    .architecture-details .card p { font-size: 4.2cqw; }
+    .memory-types .node { font-size: 3.4cqw; padding: 1.4cqw; }
+    .live-card h3 { font-size: 3.5cqw; }
+    .live-card { padding: 3cqw; min-height: 15cqw; }
+    .map > .arrow { transform: rotate(90deg); }
+    #voice-state h3 { font-size: 6cqw; }
+    .card { padding: 3cqw; }
+    .result-slide h2 { font-size: 8cqw; }
+    .result-layout { grid-template-columns: 1fr; gap: 3cqw; margin-top: 5cqw; }
+    .result-panel { padding: 4cqw; border-radius: 2cqw; }
+    .result-panel h3 { font-size: 5cqw; }
+    .result-now, .result-roadmap { gap: 2.5cqw; }
+    .result-roadmap { margin-top: 3cqw; padding-left: 3.5cqw; }
+    .result-roadmap li::before { left: -3.5cqw; width: 1.25cqw; }
+    .result-modules li, .result-roadmap span, .result-slide .caption { font-size: 3.4cqw; }
+    nav { position: fixed; bottom: 0; left: 0; right: 0; background: #101b2c; padding: 2cqw 6cqw; }
+    button { padding: 1cqw 2cqw; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .flow-step, .live-card.is-revealed p, .voice-steps span { transition: none; }
+  }
+  @media print {
+    .live-card p { visibility: visible; opacity: 1; transform: none; }
+    .live-controls { display: none; }
+  }
+  @media print {
+    body { display: block; }
+    main { width: 100%; aspect-ratio: auto; }
+    .slide[hidden], .slide { display: block; break-after: page; print-color-adjust: exact; }
+    nav { display: none; }
+  }
+</style>
+</head>
+<body>
+<main aria-label="Видеовизитка J.A.R.V.I.S.">
+  <section class="slide" aria-labelledby="cover">
+    <div class="hero">
+      <div>
+        <p class="kicker">Шаг в будущее · Информационные технологии</p>
+        <h1 id="cover">J.A.R.V.I.S.</h1>
+        <p class="intro">Голосовой ИИ-ассистент с управлением устройствами</p>
+        <div class="byline">
+          <strong>Колесников Андрей Антонович</strong>
+          <p class="muted">Тимлид и программист · 11 класс · ГБОУ Школа №1517</p>
+          <p class="muted">Научный руководитель — Никита Сергеевич Ветюгов</p>
+        </div>
+      </div>
+      <figure class="visualizer">
+        <canvas id="cover-visualizer" aria-label="Живой визуализатор JARVIS"></canvas>
+        <figcaption>Визуализатор голосовой колонки JARVIS</figcaption>
+      </figure>
+    </div>
+  </section>
+  <section class="slide" aria-labelledby="problem" hidden>
+    <p class="kicker">Проблема и цель</p>
+    <h2 id="problem">Один голосовой интерфейс для разных задач</h2>
+    <div class="live-controls" aria-label="Примеры голосовых команд">
+      <button type="button" data-example="camera" aria-pressed="true">Камера</button>
+      <button type="button" data-example="school" aria-pressed="false">School Space</button>
+      <button type="button" data-example="rover" aria-pressed="false">Ровер · в планах</button>
+      <button id="replay-example" type="button">Повторить пример</button>
+    </div>
+    <div id="live-map" class="map live-map" aria-live="polite">
+      <article class="live-card is-revealed"><h3>Запрос</h3><p>«Джарвис, сделай фото».</p></article>
+      <span class="arrow" aria-hidden="true">→</span>
+      <article class="live-card is-revealed"><h3>Выбор и вызов инструмента</h3><p>LLM выбирает съёмку. Сервер вызывает модуль камеры.</p></article>
+      <span class="arrow" aria-hidden="true">→</span>
+      <article class="live-card is-revealed">
+        <h3>Ответ JARVIS</h3>
+        <p id="live-result">«Сэр, снимок готов».</p>
+        <audio id="example-voice" preload="metadata"></audio>
+        <button id="example-play" class="voice-play" type="button" aria-controls="example-voice" hidden>
+          <span class="voice-play-icon" aria-hidden="true"></span><span id="example-play-label">Послушать ответ</span>
+        </button>
+      </article>
+    </div>
+  </section>
+  <section class="slide" aria-labelledby="contribution" hidden>
+    <p class="kicker">Команда из трёх человек</p>
+    <h2 id="contribution">Мой вклад в J.A.R.V.I.S.</h2>
+    <div class="grid contribution">
+      <article class="card">
+        <h3 class="accent">Андрей</h3>
+        <p class="role">Тимлид и программист</p>
+        <ul>
+          <li>Сервер и вызов инструментов</li>
+          <li>Подключение языковой модели</li>
+          <li>Голосовая колонка, звук и визуализатор</li>
+          <li>Интеграция School Space</li>
+        </ul>
+      </article>
+      <article class="card">
+        <h3>Дима</h3>
+        <p class="role">Схемотехник</p>
+        <ul>
+          <li>Модуль камеры на Raspberry Pi</li>
+          <li>Модуль ровера-курьера <span class="work-status amber">В разработке</span></li>
+        </ul>
+      </article>
+      <article class="card">
+        <h3>Лена</h3>
+        <p class="role">Конструктор</p>
+        <ul>
+          <li>Корпус колонки</li>
+          <li>Корпус камеры</li>
+          <li>Корпус ровера <span class="work-status amber">В разработке</span></li>
+        </ul>
+      </article>
+    </div>
+  </section>
+  <section class="slide architecture-slide" aria-labelledby="server" hidden>
+    <p class="kicker">Моя работа · Сервер и инструменты</p>
+    <h2 id="server">Архитектура JARVIS</h2>
+    <div id="server-flow" class="architecture">
+      <div class="map" role="group" aria-label="Колонка обменивается запросами и ответами с сервером JARVIS, а сервер вызывает модуль или сервис">
+        <div class="node flow-step">Колонка<small>Голос</small></div>
+        <div class="architecture-link"><span>Запрос<b aria-hidden="true">→</b></span><span>Ответ<b aria-hidden="true">←</b></span></div>
+        <div class="node center flow-step">Сервер JARVIS<small>LLM · выбор инструмента</small></div>
+        <div class="architecture-link"><span>Вызов<b aria-hidden="true">→</b></span><span>Результат<b aria-hidden="true">←</b></span></div>
+        <div class="node flow-step">Модуль или сервис<small>Камера · School Space</small></div>
+      </div>
+      <div class="grid architecture-details" aria-label="Данные, которые сервер использует при обработке запроса">
+        <article class="card"><h3>Реестр модулей</h3><p class="muted">Команды · параметры · адреса</p><p><code>modules_registry.json</code></p></article>
+        <article class="card">
+          <h3>Контекстная память JARVIS</h3>
+          <div class="memory-types">
+            <div class="node">Кратковременная<small>Недавний диалог</small></div>
+            <div class="node">Долговременная<small>Сохранённые факты</small></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+  <section class="slide" aria-labelledby="registration" hidden>
+    <p class="kicker amber">Следующий этап · Планируемая архитектура</p>
+    <h2 id="registration">Модули регистрируются при запуске</h2>
+    <div class="map registration-map" aria-label="Запуск отдельного модуля, подключение к Wi-Fi JARVIS, запрос регистрации и добавление команд в реестр">
+      <div class="node">Запуск модуля<small>Каждый модуль запускается отдельно</small></div>
+      <span class="arrow" aria-hidden="true">→</span>
+      <div class="node">Wi-Fi JARVIS<small>Модуль находит сеть и подключается</small></div>
+      <span class="arrow" aria-hidden="true">→</span>
+      <div class="node center">Регистрация<small>Модуль обращается к отдельному адресу сервера</small></div>
+      <span class="arrow" aria-hidden="true">→</span>
+      <div class="node">Реестр<small>Команды модуля становятся доступны JARVIS</small></div>
+    </div>
+    <p class="callout">Сейчас возможности устройств описываем в реестре вручную. Следующий шаг — научить модули передавать это описание самим.</p>
+  </section>
+  <section class="slide" aria-labelledby="speaker" hidden>
+    <p class="kicker">Моя работа · Голосовая колонка</p>
+    <h2 id="speaker">От слова «Джарвис» до ответа</h2>
+    <div class="voice-demo">
+      <figure class="visualizer">
+        <canvas id="voice-visualizer" aria-label="Визуализатор JARVIS в режиме прослушивания"></canvas>
+      </figure>
+      <div class="voice-copy">
+        <div class="voice-steps" aria-hidden="true"><span><i></i></span><span><i></i></span><span><i></i></span></div>
+        <div id="voice-state" aria-live="polite">
+          <h3 id="voice-title">Слушает</h3>
+          <p id="voice-description">Vosk распознаёт обращение, а GigaAM переводит команду в текст.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="slide result-slide" aria-labelledby="result" hidden>
+    <h2 id="result">Результат и планы JARVIS</h2>
+    <div class="result-layout">
+      <article class="result-panel result-now">
+        <h3 class="accent">Работает сейчас</h3>
+        <p>Я написал сервер, который связывает языковую модель с устройствами и сервисами.</p>
+        <p>Рабочий прототип развёрнут и испытан на <strong>Raspberry Pi</strong>.</p>
+        <ul class="result-modules" role="list">
+          <li>Голосовая колонка</li>
+          <li>Камера</li>
+          <li>School Space</li>
+        </ul>
+      </article>
+      <article class="result-panel result-next">
+        <h3 class="amber">Следующие шаги</h3>
+        <ul class="result-roadmap" role="list">
+          <li><strong>До февраля · Автоматическая регистрация</strong><span>Проверим регистрацию на одном модуле.</span></li>
+          <li><strong>Март · Ровер для доставки</strong><span>Подключим ровер к JARVIS и проверим сценарий доставки.</span></li>
+        </ul>
+      </article>
+    </div>
+    <p class="caption">Использованные технологии · Python, Flask, Vosk, GigaAM, Yandex AI Studio, Piper (модель Jarvis с Hugging Face), WebRTC AEC3</p>
+  </section>
+  <nav aria-label="Управление развёрткой">
+    <div class="nav-status">
+      <output id="page" aria-live="polite"></output>
+      <button id="play-flow" class="flow-toggle" type="button" hidden>Включить подсветку</button>
+      <button id="voice-cycle-toggle" class="flow-toggle" type="button" hidden>Пауза</button>
+      <button id="voice-cycle-restart" class="flow-toggle" type="button" hidden>Начать заново</button>
+    </div>
+    <div class="controls">
+      <button id="prev" type="button" aria-label="Предыдущий экран">←</button>
+      <button id="next" type="button" aria-label="Следующий экран">→</button>
+      <button id="full" class="fullscreen-button" type="button" aria-label="Во весь экран" title="Во весь экран">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path class="enter-icon" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>
+          <path class="exit-icon" d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/>
+        </svg>
+      </button>
+    </div>
+  </nav>
+</main>
+<script src="assets/ncs-visualizer.js"></script>
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  const page = document.querySelector('#page');
+  const prev = document.querySelector('#prev');
+  const next = document.querySelector('#next');
+  const full = document.querySelector('#full');
+  const steps = [...document.querySelectorAll('#server-flow .flow-step')];
+  const flowSlide = document.querySelector('#server-flow').closest('.slide');
+  const playFlow = document.querySelector('#play-flow');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const liveMap = document.querySelector('#live-map');
+  const exampleSlide = liveMap.closest('.slide');
+  const liveCards = [...liveMap.querySelectorAll('.live-card')];
+  const exampleVoice = document.querySelector('#example-voice');
+  const examplePlay = document.querySelector('#example-play');
+  const examplePlayLabel = document.querySelector('#example-play-label');
+  function syncExamplePlay() {
+    const playing = !exampleVoice.paused && !exampleVoice.ended;
+    examplePlay.dataset.playing = String(playing);
+    examplePlayLabel.textContent = playing ? 'Пауза' : 'Послушать ответ';
+  }
+  ['playing', 'pause', 'ended'].forEach(event => exampleVoice.addEventListener(event, syncExamplePlay));
+  examplePlay.addEventListener('click', async () => {
+    if (!exampleVoice.paused) {
+      exampleVoice.pause();
+      return;
+    }
+    try {
+      await exampleVoice.play();
+    } catch {
+      examplePlayLabel.textContent = 'Повторить воспроизведение';
+    }
+  });
+  const exampleButtons = [...document.querySelectorAll('[data-example]')];
+  const examples = {
+    camera: ['«Джарвис, сделай фото».', 'LLM выбирает съёмку. Сервер вызывает модуль камеры.', '«Сэр, снимок готов».'],
+    school: ['«Джарвис, какие есть свободные консультации?»', 'LLM выбирает поиск свободных слотов. Сервер запрашивает общее расписание School Space.', '«Сэр, на 19 декабря свободно 27 слотов, ближайший — в 10:00».'],
+    rover: ['«Джарвис, отправь ровера в кабинет 205».', 'LLM выбирает команду навигации. Сервер передаёт роверу пункт назначения — кабинет 205.', '«Сэр, ровер направляется к кабинету 205».']
+  };
+  const exampleAudio = {
+    camera: 'assets/camera-response.wav',
+    school: 'assets/school-space-full-response.wav',
+    rover: 'assets/rover-response.wav'
+  };
+  let currentExample = 'camera';
+  let exampleTimers = [];
+  function stopExample() {
+    exampleTimers.forEach(timer => window.clearTimeout(timer));
+    exampleTimers = [];
+    exampleVoice.pause();
+    examplePlay.hidden = true;
+  }
+  function replayExample() {
+    stopExample();
+    liveMap.dataset.example = currentExample;
+    const audioSource = exampleAudio[currentExample];
+    if (audioSource) {
+      exampleVoice.src = audioSource;
+    } else {
+      exampleVoice.removeAttribute('src');
+      exampleVoice.load();
+    }
+    syncExamplePlay();
+    const messages = examples[currentExample];
+    liveCards.forEach((card, step) => {
+      card.querySelector('p').textContent = messages[step];
+      card.classList.remove('is-current', 'is-revealed');
+    });
+    const reveal = step => {
+      liveCards.forEach((card, index) => {
+        card.classList.toggle('is-current', step === index);
+        if (index <= step) card.classList.add('is-revealed');
+      });
+      examplePlay.hidden = !audioSource || step < liveCards.length - 1;
+    };
+    if (reducedMotion.matches) {
+      reveal(2);
+      return;
+    }
+    reveal(0);
+    exampleTimers = [1050, 2450].map((delay, index) =>
+      window.setTimeout(() => reveal(index + 1), delay)
+    );
+  }
+  document.querySelector('#replay-example').addEventListener('click', replayExample);
+  exampleButtons.forEach(button => button.addEventListener('click', () => {
+    currentExample = button.dataset.example;
+    exampleButtons.forEach(option => option.setAttribute('aria-pressed', String(option === button)));
+    replayExample();
+  }));
+  let flowTimer;
+  function stopFlow() {
+    window.clearInterval(flowTimer);
+    flowTimer = undefined;
+    steps.forEach(step => step.classList.remove('is-current'));
+    playFlow.textContent = 'Включить подсветку';
+  }
+  function startFlow() {
+    stopFlow();
+    let active = 0;
+    steps[active].classList.add('is-current');
+    playFlow.textContent = 'Убрать подсветку';
+    flowTimer = window.setInterval(() => {
+      steps[active].classList.remove('is-current');
+      active = (active + 1) % steps.length;
+      steps[active].classList.add('is-current');
+    }, 1500);
+  }
+  playFlow.addEventListener('click', () => {
+    if (flowTimer === undefined) startFlow();
+    else stopFlow();
+  });
+  const voiceStages = [
+    { mode: 'listening', title: 'Слушает', description: 'Vosk распознаёт обращение, а GigaAM переводит команду в текст.' },
+    { mode: 'thinking', title: 'Ждёт результат', description: 'Сервер обрабатывает запрос и при необходимости вызывает инструмент.' },
+    { mode: 'speaking', title: 'Отвечает', description: 'Для озвучивания предусмотрена модель Jarvis для Piper с Hugging Face. Эхоподавление позволяет перебить колонку новым обращением.' }
+  ];
+  const visualizers = [...document.querySelectorAll('.visualizer canvas')].map(canvas => ({
+    canvas, slide: canvas.closest('.slide'), renderer: null, failed: false
+  }));
+  const voiceView = visualizers.find(view => view.canvas.id === 'voice-visualizer');
+  const voiceState = document.querySelector('#voice-state');
+  const voiceTitle = document.querySelector('#voice-title');
+  const voiceDescription = document.querySelector('#voice-description');
+  const voiceIndicators = [...document.querySelectorAll('.voice-steps span')];
+  const voiceToggle = document.querySelector('#voice-cycle-toggle');
+  const voiceRestart = document.querySelector('#voice-cycle-restart');
+  let voiceStageIndex = 0;
+  const voiceStageDuration = 3500;
+  let voiceProgress;
+  let voicePaused = false;
+  let voiceFade;
+  function setVisualMode(renderer, mode) {
+    renderer.setDemoMode(mode);
+    renderer.setPulsationStrength({ listening: 1.5, thinking: 1.05, speaking: 1.65 }[mode]);
+    if (mode === 'thinking') renderer.setColor(0.9, 0.95, 1, 0.52, 0.72, 0.93);
+    else renderer.setColor(1, 1, 1, 0.85, 0.85, 0.85);
+  }
+  function syncVisualizers() {
+    visualizers.forEach(view => {
+      if (view.slide.hidden || document.hidden) {
+        view.renderer?.stop();
+        return;
+      }
+      if (view.failed) return;
+      if (!view.renderer) {
+        try {
+          const isCover = view.canvas.id === 'cover-visualizer';
+          view.renderer = new NCSVisualizer(view.canvas, {
+            dotCount: 322, motionSpeed: isCover ? 0.42 : 1, animateListeningEntry: !isCover,
+            getDemoSpeechTime: () => voiceProgress?.currentTime ?? 0
+          });
+          setVisualMode(view.renderer, isCover ? 'listening' : voiceStages[voiceStageIndex].mode);
+        } catch (error) {
+          view.failed = true;
+          view.canvas.hidden = true;
+          const message = document.createElement('p');
+          message.className = 'visualizer-error';
+          message.textContent = 'Для визуализатора требуется браузер с WebGL 2.';
+          view.canvas.after(message);
+          console.error(error);
+          return;
+        }
+      }
+      view.renderer.start();
+      if (reducedMotion.matches) requestAnimationFrame(() => view.renderer.stop());
+    });
+  }
+  document.addEventListener('visibilitychange', () => {
+    syncVisualizers();
+    syncVoiceCycle();
+  });
+  reducedMotion.addEventListener('change', syncVisualizers);
+  function showVoiceStage(stageIndex) {
+    voiceStageIndex = stageIndex;
+    const stage = voiceStages[stageIndex];
+    voiceTitle.textContent = stage.title;
+    voiceDescription.textContent = stage.description;
+    voiceIndicators.forEach((indicator, index) => indicator.classList.toggle('is-done', index < stageIndex));
+    voiceView.canvas.setAttribute('aria-label', `Визуализатор JARVIS. ${stage.title}`);
+    if (voiceView.renderer) setVisualMode(voiceView.renderer, stage.mode);
+    voiceFade?.cancel();
+    if (!reducedMotion.matches) {
+      voiceFade = voiceState.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 650, easing: 'ease-out' });
+    }
+    voiceProgress?.cancel();
+    const fill = voiceIndicators[stageIndex].querySelector('i');
+    const progress = fill.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
+      { duration: voiceStageDuration, fill: 'forwards' });
+    voiceProgress = progress;
+    progress.onfinish = () => {
+      if (voiceProgress !== progress) return;
+      if (voiceStageIndex === voiceStages.length - 1) {
+        voiceToggle.disabled = true;
+      } else {
+        showVoiceStage(voiceStageIndex + 1);
+      }
+    };
+    syncVoiceCycle();
+    syncVisualizers();
+  }
+  function syncVoiceCycle() {
+    if (!voiceProgress || voiceProgress.playState === 'finished') return;
+    if (voiceView.slide.hidden || document.hidden || voicePaused) {
+      voiceProgress.pause();
+    } else if (voiceProgress.playState === 'paused') {
+      voiceProgress.play();
+    }
+  }
+  voiceToggle.addEventListener('click', () => {
+    voicePaused = !voicePaused;
+    voiceToggle.textContent = voicePaused ? 'Продолжить' : 'Пауза';
+    syncVoiceCycle();
+  });
+  function restartVoiceCycle() {
+    voicePaused = false;
+    voiceToggle.disabled = false;
+    voiceToggle.textContent = 'Пауза';
+    showVoiceStage(0);
+  }
+  voiceRestart.addEventListener('click', restartVoiceCycle);
+  let index = 0;
+  function show(target) {
+    const nextIndex = Math.max(0, Math.min(slides.length - 1, target));
+    const changed = nextIndex !== index;
+    if (changed) {
+      stopFlow();
+      stopExample();
+    }
+    index = nextIndex;
+    slides.forEach((slide, position) => slide.hidden = position !== index);
+    voiceToggle.hidden = voiceView.slide.hidden;
+    voiceRestart.hidden = voiceView.slide.hidden;
+    if (changed) {
+      if (!voiceView.slide.hidden && !voiceProgress) {
+        restartVoiceCycle();
+      }
+      syncVoiceCycle();
+    }
+    syncVisualizers();
+    playFlow.hidden = flowSlide.hidden;
+    if (changed && !flowSlide.hidden && !reducedMotion.matches) startFlow();
+    if (changed && !exampleSlide.hidden) replayExample();
+    page.value = `${index + 1} / ${slides.length}`;
+    prev.disabled = index === 0;
+    next.disabled = index === slides.length - 1;
+    window.scrollTo(0, 0);
+  }
+  prev.addEventListener('click', () => show(index - 1));
+  next.addEventListener('click', () => show(index + 1));
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch (error) {
+      full.title = 'Полноэкранный режим доступен через F11 в браузере';
+    }
+  }
+  full.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', () => {
+    const isFullscreen = Boolean(document.fullscreenElement);
+    const label = isFullscreen ? 'Выйти из полноэкранного режима' : 'Во весь экран';
+    full.dataset.fullscreen = String(isFullscreen);
+    full.setAttribute('aria-label', label);
+    full.title = label;
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'ArrowRight' || event.key === 'PageDown') show(index + 1);
+    else if (event.key === 'ArrowLeft' || event.key === 'PageUp') show(index - 1);
+    else if (event.key === 'Home') show(0);
+    else if (event.key === 'End') show(slides.length - 1);
+    else if (event.key.toLowerCase() === 'f') toggleFullscreen();
+    else return;
+    event.preventDefault();
+  });
+  show(0);
+</script>
+</body>
+</html>

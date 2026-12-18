@@ -56,9 +56,8 @@ WAKE_PATTERN = r"(?:(?:дж|ж)ар\s+ви[сз]|джарвис|жарвис|д�
 ASR_WAKE_WORD = re.compile(rf"^(?:(?:эй|hey|привет|слушай)[\s,]+)?{WAKE_PATTERN}\b[\s,.!:?—-]*", re.I)
 WAKE_IN_TEXT = re.compile(rf"\b{WAKE_PATTERN}\b[\s,.!:?—-]*", re.I)
 WAKE_GRAMMAR = ("джарвис", "эй джарвис", "джар вис", "жар вис", "джар виз", "жар виз",
-                "джервис", "слушай", "сервис", "[unk]")
+                "джервис", "слушай", "сервис", "денис", "[unk]")
 WAKE_GRAMMAR_MATCH = re.compile(r"^(?:эй )?джарвис(?: \[unk\])?$")
-WAKE_DECOY = re.compile(r"\b(?:сервис\w*|денис\w*)\b", re.I)
 
 AMPLITUDE_GAIN = 6.5
 
@@ -136,34 +135,40 @@ def is_valid_command(text):
 
 
 class WakeDetector:
-    """Сверяет свободное распознавание с отдельным словарём активации."""
+    """Распознаёт обращение одним узким словарём с небольшой нагрузкой на Pi."""
 
     def __init__(self, model, rate, block_seconds):
-        self.general = KaldiRecognizer(model, rate)
         grammar = [phrase for phrase in WAKE_GRAMMAR
                    if all(model.vosk_model_find_word(word) >= 0 for word in phrase.split())]
         self.keyword = KaldiRecognizer(model, rate, json.dumps(grammar, ensure_ascii=False))
         self.confirm_blocks = math.ceil(0.3 / block_seconds)
         self.matches = 0
+        self.block_seconds = block_seconds
+        self.last_slow_warning = 0.0
+
+    def reset(self) -> None:
+        """Сбрасывает гипотезы без повторного построения словаря Vosk."""
+        self.keyword.Reset()
+        self.matches = 0
 
     def accept(self, block):
         """Возвращает совпадение, признак конца фразы и источник совпадения."""
-        complete = self.general.AcceptWaveform(block)
-        result = self.general.Result() if complete else self.general.PartialResult()
-        text = json.loads(result).get("text" if complete else "partial", "")
-        keyword_complete = self.keyword.AcceptWaveform(block)
-        result = self.keyword.Result() if keyword_complete else self.keyword.PartialResult()
-        candidate = json.loads(result).get("text" if keyword_complete else "partial", "")
+        started = perf_counter()
+        complete = self.keyword.AcceptWaveform(block)
+        result = self.keyword.Result() if complete else self.keyword.PartialResult()
+        candidate = json.loads(result).get("text" if complete else "partial", "")
+        elapsed = perf_counter() - started
+        if elapsed > self.block_seconds and started - self.last_slow_warning >= 5:
+            logger.warning("Vosk обрабатывает %.0f мс аудио за %.0f мс",
+                           self.block_seconds * 1000, elapsed * 1000)
+            self.last_slow_warning = started
         self.matches = self.matches + 1 if WAKE_GRAMMAR_MATCH.fullmatch(candidate) else 0
-        if has_wake_word(text):
-            return text, complete, True
-        if self.matches >= self.confirm_blocks and not WAKE_DECOY.search(text):
+        if self.matches >= self.confirm_blocks:
             return candidate, complete, False
         if complete:
             self.matches = 0
-            if text or candidate:
-                logger.info("Слово активации не распознано. Итог Vosk: %r, кандидат словаря активации: %r",
-                            text or "нет текста", candidate or "нет кандидата")
+            if candidate:
+                logger.info("Слово активации не распознано. Итог словаря Vosk: %r", candidate)
         return "", complete, False
 
 
@@ -633,6 +638,24 @@ class CommandStream:
         return self.text
 
 
+def finish_command(blocks, rate, model, command_stream=None) -> str:
+    """Берёт ответ GigaAM и запускает полный Vosk только при необходимости."""
+    if command_stream is not None:
+        text = command_stream.finish()
+        if is_valid_command(text):
+            return text
+        logger.info("GigaAM недоступен или вернул пустой текст. Запускаем резервный Vosk")
+    with timed_stage("Резервное распознавание команды Vosk"):
+        recognizer = KaldiRecognizer(model, rate)
+        parts = []
+        for block in blocks:
+            if recognizer.AcceptWaveform(block):
+                parts.append(json.loads(recognizer.Result()).get("text", ""))
+        parts.append(json.loads(recognizer.FinalResult()).get("text", ""))
+        text = " ".join(part for part in parts if part).strip()
+    return text_after_wake(text) if has_wake_word(text) else text
+
+
 def listen():
     global barge_in_enabled
     if not MODEL_PATH.exists():
@@ -665,11 +688,8 @@ def listen():
     )
 
     wake = WakeDetector(model, rate, block_seconds)
-    command = None
-    command_with_wake = None
-
-    command_parts = []
-    parts_with_wake = []
+    recording = False
+    command_audio = []
 
     silence_blocks = 0
     blocks = 0
@@ -681,10 +701,12 @@ def listen():
     logger.info("Микрофон %s готов, жду слово активации", mic["name"])
 
     microphone_blocks = Queue(maxsize=30)
+    last_drop_warning = 0.0
+    last_aec_warning = 0.0
 
     def capture(indata, frames, timing, status):
         timestamp = perf_counter() + timing.inputBufferAdcTime - timing.currentTime
-        packet = (bytes(indata), timestamp, bool(status))
+        packet = (bytes(indata), timestamp, str(status) if status else "")
         try:
             microphone_blocks.put_nowait(packet)
         except Full:
@@ -693,7 +715,7 @@ def listen():
                 microphone_blocks.get_nowait()
             except Empty:
                 pass
-            microphone_blocks.put_nowait((packet[0], timestamp, True))
+            microphone_blocks.put_nowait((packet[0], timestamp, "переполнение очереди клиента"))
 
     with sd.RawInputStream(
         samplerate=capture_rate,
@@ -709,17 +731,31 @@ def listen():
             except Empty:
                 continue
 
+            if overflowed:
+                # Возвращаемся к живому звуку, пропуская накопленные устаревшие блоки.
+                reason = overflowed
+                dropped = 0
+                while True:
+                    try:
+                        data, capture_time, _ = microphone_blocks.get_nowait()
+                        dropped += 1
+                    except Empty:
+                        break
+                wake.reset()
+                recent_audio.clear()
+                if perf_counter() - last_drop_warning >= 5:
+                    logger.warning("Пропуск захвата (%s), отброшено %d старых блоков, задержка %.0f мс",
+                                   reason, dropped, max(0, perf_counter() - capture_time) * 1000)
+                    last_drop_warning = perf_counter()
+
             busy = is_busy.is_set()
             if busy and not barge_in_enabled:
                 was_busy = True
                 continue
 
-            if busy != was_busy and command is None:
-                wake = WakeDetector(model, rate, block_seconds)
-                command = None
-                command_with_wake = None
-                command_parts = []
-                parts_with_wake = []
+            if busy != was_busy and not recording:
+                wake.reset()
+                command_audio = []
                 recent_audio.clear()
                 command_stream = None
                 silence_blocks = 0
@@ -729,22 +765,24 @@ def listen():
             block = bytes(data)
             if echo_cancellation.processor is not None:
                 try:
+                    aec_started = perf_counter()
                     block = echo_cancellation.process(block, capture_rate, capture_time)
+                    elapsed = perf_counter() - aec_started
+                    if elapsed > block_seconds and aec_started - last_aec_warning >= 5:
+                        logger.warning("AEC3 обрабатывает %.0f мс аудио за %.0f мс",
+                                       block_seconds * 1000, elapsed * 1000)
+                        last_aec_warning = aec_started
                 except Exception as error:
                     logger.error("Ошибка AEC3 (%s). Перебивание выключено до перезапуска клиента",
                                  type(error).__name__)
                     barge_in_enabled = False
                     echo_cancellation.close()
-                    wake = WakeDetector(model, rate, block_seconds)
+                    wake.reset()
                     recent_audio.clear()
                     continue
             elif rate != capture_rate:
                 samples = np.frombuffer(block, dtype="<i2").astype(np.float32)
                 block = echo_cancellation._resample(samples, capture_rate).clip(-32768, 32767).astype("<i2").tobytes()
-            if overflowed:
-                logger.warning("Пропущены аудиоблоки микрофона, сбрасываем детектор обращения")
-                wake = WakeDetector(model, rate, block_seconds)
-                recent_audio.clear()
 
             samples = np.frombuffer(
                 block,
@@ -755,12 +793,12 @@ def listen():
                 float(np.mean(samples * samples))
             )
 
-            if command is None:
+            if not recording:
                 # Тихий остаток эха не должен превращаться в обращение из узкого словаря.
                 if busy and level < SILENCE_RMS:
                     block = bytes(len(block))
                 recent_audio.append(block)
-                text, complete, general_match = wake.accept(block)
+                text, complete, _ = wake.accept(block)
                 if text:
                     if busy:
                         with busy_lock:
@@ -774,37 +812,26 @@ def listen():
                         logger.info("Ответ прерван по слову активации, принимаю новую команду")
                     command_started = perf_counter()
                     last_speech = command_started
-                    logger.info("Слово активации распознано (%s), начало записи команды",
-                                "основной словарь" if general_match else "словарь активации")
+                    logger.info("Слово активации распознано (узкий словарь), начало записи команды")
                     screen_glow(True)
 
-                    command = wake.general if general_match else KaldiRecognizer(model, rate)
-                    command_with_wake = wake.general if not general_match and not complete else None
-                    heard_command = general_match and bool(text_after_wake(text))
+                    recording = True
+                    command_audio = list(recent_audio)
+                    heard_command = False
                     voiced_blocks = 0
-                    command_parts = [text] if general_match and complete else []
                     if use_gigaam:
                         command_stream = CommandStream(recent_audio, rate)
 
                     silence_blocks = 0
                     blocks = 0
-                if complete or command is not None:
+                if complete or recording:
                     recent_audio.clear()
 
                 continue
 
+            command_audio.append(block)
             if command_stream is not None:
                 command_stream.push(block)
-            if command_with_wake is not None and command_with_wake.AcceptWaveform(block):
-                parts_with_wake.append(json.loads(command_with_wake.Result()).get("text", ""))
-            if command.AcceptWaveform(block):
-                part = json.loads(
-                    command.Result()
-                ).get("text", "")
-
-                if part:
-                    command_parts.append(part)
-                    heard_command |= is_valid_command(part)
 
             blocks += 1
 
@@ -823,46 +850,19 @@ def listen():
                 continue
 
             endpoint_time = perf_counter()
-            tail = json.loads(
-                command.FinalResult()
-            ).get("text", "")
-
-            query = " ".join(
-                part
-                for part in (
-                    *command_parts,
-                    tail,
-                )
-                if part
-            ).strip()
-            if has_wake_word(query):
-                query = text_after_wake(query)
-            if command_with_wake is not None:
-                parts_with_wake.append(json.loads(command_with_wake.FinalResult()).get("text", ""))
-                # Сохраняем слова, произнесённые слитно с именем, если Vosk распознал границу.
-                buffered_query = text_after_wake(" ".join(parts_with_wake))
-                if buffered_query:
-                    query = buffered_query
-            request_text = "Джарвис " + query
-            if command_stream is not None:
-                recognized = command_stream.finish()
-                if is_valid_command(recognized):
-                    query = request_text = recognized
-                else:
-                    logger.info("Используем локальную расшифровку Vosk")
-                command_stream = None
+            query = finish_command(command_audio, rate, model, command_stream)
+            command_stream = None
+            request_text = query
             logger.info("От последнего звука до текста — %.3f с (конец фразы %.3f с)",
                         perf_counter() - last_speech, endpoint_time - last_speech)
 
-            command = None
-            command_with_wake = None
-            command_parts = []
-            parts_with_wake = []
+            recording = False
+            command_audio = []
 
             silence_blocks = 0
             blocks = 0
 
-            wake = WakeDetector(model, rate, block_seconds)
+            wake.reset()
 
             valid = is_valid_command(query)
             logger.info("Запись и распознавание команды — %.3f с (%s)",
