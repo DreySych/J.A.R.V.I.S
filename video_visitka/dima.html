@@ -7,79 +7,136 @@
   <style>
     :root {
       color-scheme: dark;
-      font-family: "Segoe UI", system-ui, sans-serif;
-      background: #080e19;
-      color: #f0f5ff;
+      --body-font: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+      --display-font: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif;
+      --label-font: Consolas, "Liberation Mono", monospace;
+      --ink: #fff;
+      --accent: #ff4545;
+      --accent-soft: #360e0e;
+      --border: #4a3737;
+      --muted: #d7d7d7;
+      --panel: #222;
+      font-family: var(--body-font);
+      background: #101010;
+      color: var(--ink);
     }
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100dvh; display: grid; place-items: center; }
     main { width: min(100vw, 177.78dvh); container-type: inline-size; position: relative; }
     .slide {
       min-height: 56.25cqw;
-      padding: 5.4cqw 6.4cqw 6.6cqw;
-      background: radial-gradient(ellipse at 92% 10%, #18364d, transparent 65%), #0c1625;
+      padding: 5.2cqw 6.4cqw 6.2cqw;
+      background: radial-gradient(ellipse at 92% 10%, #480b0b, transparent 60%), #171717;
+      text-align: left;
     }
+    .slide[hidden] { display: none; }
     h1, h2, h3, p { margin: 0; }
-    h1 { font-size: 7.6cqw; line-height: 1; letter-spacing: -.045em; }
-    h2 { font-size: 4.9cqw; line-height: 1.05; letter-spacing: -.04em; }
-    h3 { font-size: 2.25cqw; line-height: 1.18; }
+    h1, h2, h3 { font-family: var(--display-font); font-weight: 650; }
+    h1 { font-size: 8.8cqw; line-height: 1; letter-spacing: -.045em; }
+    h2 { font-size: 4.9cqw; line-height: 1.08; letter-spacing: -.025em; }
+    h3 { font-size: 2.2cqw; line-height: 1.2; }
     p, li { font-size: 1.85cqw; line-height: 1.42; }
-    .kicker { color: #82e4ff; font-size: 1.25cqw; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 1.45cqw; }
-    .intro { font-size: 2.6cqw; color: #d1e6f4; margin-top: 1.35cqw; }
-    .project-summary { max-width: 62ch; color: #d1e6f4; margin-top: 1.35cqw; }
-    .byline { margin-top: 3.1cqw; }
-    .byline p + p { margin-top: .55cqw; }
-    .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.6cqw; margin-top: 2.7cqw; }
+    .kicker { color: var(--accent); font-family: var(--label-font); font-size: 1.3cqw; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 1.65cqw; }
+    .intro { max-width: 26ch; font-size: 2.5cqw; color: var(--muted); margin-top: 1.5cqw; }
+    .project-summary { max-width: 62ch; color: var(--muted); margin-top: 1.55cqw; }
+    .cover { display: grid; grid-template-columns: 1.25fr 1fr; gap: 3cqw; align-items: center; }
+    .byline { margin-top: 3cqw; padding-top: 1.4cqw; border-top: 1px solid var(--border); }
+    .byline p { font-size: 1.55cqw; color: var(--muted); }
+    .byline p:first-child { color: var(--ink); font-size: 2.2cqw; }
+    .byline p + p { margin-top: .45cqw; }
+    .cover-visualizer {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: min(100%, 38cqw);
+      aspect-ratio: 1;
+      margin: 0;
+    }
+    .cover-visualizer::before {
+      content: "";
+      position: absolute;
+      inset: 22%;
+      border: 1px solid var(--accent);
+      border-radius: 50%;
+      background: radial-gradient(circle, #ff303022, transparent 64%);
+      box-shadow: 0 0 4cqw #ff202065, inset 0 0 2cqw #ff202044;
+    }
+    .cover-visualizer canvas { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: screen; }
+    .cover-visualizer:not(.is-live) canvas { visibility: hidden; }
+    .cover-visualizer.is-live::before { opacity: 0; }
+    .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.4cqw; margin-top: 3.2cqw; }
     .columns + .columns { margin-top: 1.6cqw; }
-    .card { background: #15263a; border: 1px solid #41627d; border-radius: .9cqw; padding: 2cqw; }
-    .card h3 { color: #a7edff; }
-    .card p + h3 { margin-top: 1em; }
-    .card p, .card ul { margin-top: .85cqw; }
+    .card { min-width: 0; padding: 1.65cqw 1.8cqw; background: var(--panel); border: 1px solid var(--border); border-radius: .65cqw; }
+    .card p + h3 { margin-top: 1.15em; }
+    .card p, .card ul { margin-top: .9cqw; }
     .card ul { margin-bottom: 0; padding-left: 1.1em; }
     .card li + li { margin-top: .45em; }
-    .future { border-color: #7c6248; background: #262633; }
-    .future h3 { color: #ffd28b; }
-    .fill { color: #ffde9b; border-bottom: 1px dashed #c9a477; overflow-wrap: anywhere; }
-    .diagram { grid-template-columns: 1fr auto 1.15fr auto 1fr; align-items: stretch; }
-    .arrow { align-self: center; color: #82e4ff; font-size: 2.6cqw; }
+    .card li::marker { color: var(--accent); }
+    .future { background: linear-gradient(140deg, var(--accent-soft), var(--panel) 72%); }
+    .future h3 { color: var(--accent); }
+    .fill { color: var(--muted); text-decoration: underline dashed var(--accent); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    .problems { gap: 1.6cqw; }
+    .problems h3 { min-height: 2.4em; font-size: 2.45cqw; }
+    .problems .card { border-top: .2cqw solid var(--accent); }
+    .school-benefit { margin-top: 1.5cqw; padding: 1.65cqw 2cqw; border-left: .28cqw solid var(--accent); background: var(--accent-soft); }
+    .school-benefit h3 { color: var(--accent); }
+    .school-benefit p { max-width: 78ch; margin-top: .45em; }
+    .diagram { grid-template-columns: 1fr auto 1.15fr auto 1fr; gap: 1cqw; align-items: stretch; }
+    .diagram .card { padding: 1.4cqw; border: 1px solid var(--border); border-radius: .6cqw; }
+    .diagram .card:nth-of-type(2) { background: var(--accent-soft); border-color: var(--accent); }
+    output { font-family: var(--label-font); }
+    .arrow { align-self: center; color: var(--accent); font-size: 2.4cqw; }
+    .with-media { grid-template-columns: .86fr 1.14fr; }
     .media-slot {
-      min-height: 18cqw;
+      min-height: 16cqw;
       display: grid;
       place-items: center;
       text-align: center;
-      border: 1px dashed #c9a477;
-      border-radius: .75cqw;
-      padding: 1.5cqw;
-      background: #172437;
+      border: 1px solid var(--border);
+      border-radius: .6cqw;
+      padding: 2.2cqw;
+      background: linear-gradient(#ffffff12 1px, transparent 1px), linear-gradient(90deg, #ffffff12 1px, transparent 1px), #1c1c1c;
+      background-position: center;
+      background-size: 1.65cqw 1.65cqw;
     }
     .media-slot img { display: block; max-width: 100%; max-height: 24cqw; object-fit: contain; }
-    .sources { margin-top: 2.2cqw; color: #bdcce1; font-size: 1.45cqw; }
-    nav { position: absolute; bottom: 1.3cqw; left: 6.4cqw; right: 6.4cqw; display: flex; justify-content: space-between; align-items: center; }
-    .controls { display: flex; gap: .6cqw; }
-    button { font: inherit; font-size: max(16px, 1.5cqw); padding: .3em .65em; color: #f0f5ff; background: #172d45; border: 1px solid #537696; border-radius: .4em; cursor: pointer; }
-    button:disabled { opacity: .4; cursor: default; }
-    button:focus-visible { outline: 2px solid #82e4ff; outline-offset: 3px; }
-    output { color: #bdcce1; font-size: max(12px, 1.2cqw); }
+    .sources { margin-top: 2.2cqw; color: var(--muted); font-size: 1.45cqw; }
+    nav { position: absolute; bottom: 1.2cqw; inset-inline: 6.4cqw; display: flex; justify-content: space-between; align-items: center; padding-top: .75cqw; border-top: 1px solid var(--border); }
+    .controls { display: flex; gap: .35cqw; }
+    button { font: inherit; font-size: max(16px, 1.45cqw); width: max(36px, 3cqw); aspect-ratio: 1; padding: 0; color: var(--ink); background: var(--panel); border: 1px solid var(--border); border-radius: .4cqw; cursor: pointer; }
+    button:not(:disabled):hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+    button:disabled { opacity: .35; cursor: default; }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    output { color: var(--muted); font-size: max(12px, 1.1cqw); font-variant-numeric: tabular-nums; }
     @media (max-aspect-ratio: 4/5) {
       body { display: block; }
       main { width: 100%; }
       .slide { min-height: 100dvh; padding: 9cqw 6cqw 18cqw; }
       h1 { font-size: 13cqw; }
       h2 { font-size: 8cqw; }
-      h3, .intro { font-size: 5cqw; }
+      h3, .intro, .problems h3 { font-size: 5cqw; }
+      .problems h3 { min-height: 0; }
       p, li { font-size: 4.25cqw; }
       .kicker, .sources { font-size: 3.2cqw; }
-      .columns, .diagram { grid-template-columns: 1fr; gap: 2.5cqw; }
-      .card { padding: 4cqw; }
+      .cover, .columns { grid-template-columns: 1fr; gap: 4cqw; }
+      .byline { margin-top: 5cqw; padding-top: 3cqw; }
+      .byline p { font-size: 3.6cqw; }
+      .byline p:first-child { font-size: 4.5cqw; }
+      .cover-visualizer { width: min(100%, 58cqw); justify-self: center; }
+      .card, .diagram .card { padding: 3cqw; }
+      .school-benefit { margin-top: 3cqw; padding: 4cqw; }
       .media-slot { min-height: 30cqw; }
       .media-slot img { max-height: 55cqw; }
       .arrow { justify-self: center; font-size: 5cqw; transform: rotate(90deg); }
-      nav { position: fixed; inset: auto 0 0; padding: 2cqw 6cqw; background: #101b2c; }
+      nav { position: fixed; inset: auto 0 0; padding: 2cqw 6cqw; background: #171717; }
     }
     @media print {
       body { display: block; }
       main { width: 100%; }
       .slide, .slide[hidden] { display: block; break-after: page; print-color-adjust: exact; }
+      .slide.cover { display: grid; }
+      .cover-visualizer canvas { display: none; }
+      .cover-visualizer.is-live::before { opacity: 1; }
       nav { display: none; }
     }
   </style>
@@ -89,31 +146,45 @@
      Для фото или схемы замени абзац-заглушку внутри media-slot на img с относительным путём и описанием alt.
      Управление показом: стрелки, Home/End. Полноэкранный режим: F11 в браузере. -->
 <main aria-label="Видеовизитка схемотехника JARVIS">
-  <section class="slide" aria-labelledby="dima-cover">
-    <p class="kicker">Шаг в будущее · Информационные технологии</p>
-    <h1 id="dima-cover">J.A.R.V.I.S.</h1>
-    <p class="intro">Голосовой ИИ-ассистент с управлением устройствами</p>
-    <div class="byline">
-      <p><strong class="fill">[ФИО полностью]</strong></p>
-      <p>Схемотехник · Камера и ровер</p>
-      <p class="fill">[Класс и школа]</p>
-      <p>Научный руководитель — <span class="fill">[ФИО руководителя]</span></p>
+  <section class="slide cover" aria-labelledby="dima-cover">
+    <div>
+      <p class="kicker">Шаг в будущее · Информационные технологии</p>
+      <h1 id="dima-cover">J.A.R.V.I.S.</h1>
+      <p class="intro">Голосовой ИИ-ассистент с управлением устройствами</p>
+      <div class="byline">
+        <p><strong>Картунин Дмитрий Денисович</strong></p>
+        <p>Схемотехник · Камера и ровер</p>
+        <p>ГБОУ Школа №1517 · 10Ф класс</p>
+        <p>Научный руководитель — Ветюгов Никита Сергеевич</p>
+      </div>
     </div>
+    <div class="cover-visualizer" aria-hidden="true"><canvas id="dima-visualizer"></canvas></div>
   </section>
 
   <section class="slide" aria-labelledby="dima-goal" hidden>
-    <h2 id="dima-goal">Один голосовой интерфейс</h2>
-    <p class="project-summary">JARVIS связывает голосовые команды с устройствами и сервисами. Через колонку можно запросить снимок с камеры или узнать расписание консультаций в School Space.</p>
-    <div class="columns">
+    <h2 id="dima-goal">Две проблемы инженерного класса</h2>
+    <div class="columns problems">
       <article class="card">
-        <h3>Проблема</h3>
-        <p>У камеры и School Space разные интерфейсы. Чтобы получить снимок и узнать время консультации, приходится пользоваться каждым отдельно.</p>
+        <h3>Камерой нельзя управлять удалённо</h3>
+        <ul>
+          <li>Снимать видео и делать фотографии в кабинетах.</li>
+          <li>Наблюдать за работой 3D-принтеров из другого кабинета.</li>
+          <li>Отправлять фото и видео на сервер для просмотра.</li>
+        </ul>
       </article>
       <article class="card">
-        <h3>Общая цель</h3>
-        <p>Объединить обе задачи в одном голосовом ассистенте и подключать новые устройства через описание команд, которые они поддерживают.</p>
+        <h3>Грузы приходится переносить вручную</h3>
+        <p>Между лабораторными полигонами и кабинетами нужно доставлять:</p>
+        <ul>
+          <li>компоненты для электроники;</li>
+          <li>лабораторные наборы.</li>
+        </ul>
       </article>
     </div>
+    <aside class="school-benefit" aria-labelledby="school-benefit-title">
+      <h3 id="school-benefit-title">Зачем школе камера и автономный ровер</h3>
+      <p>Камера позволит проверять ход печати и получать материалы на сервере. Ровер возьмёт на себя доставку между кабинетами, чтобы ученики и преподаватели могли продолжать работу.</p>
+    </aside>
   </section>
 
   <section class="slide" aria-labelledby="dima-role" hidden>
@@ -158,7 +229,7 @@
 
   <section class="slide" aria-labelledby="dima-demo" hidden>
     <h2 id="dima-demo">Как я проверял камеру</h2>
-    <div class="columns">
+    <div class="columns with-media">
       <article class="card">
         <h3>Что проверил</h3>
         <p class="fill">[Какую команду подал, что проверял на Raspberry Pi и какой результат получил]</p>
@@ -209,12 +280,45 @@
     </div>
   </nav>
 </main>
+<script src="assets/ncs-visualizer.js"></script>
 <script>
   const slides = [...document.querySelectorAll('.slide')];
   const page = document.querySelector('#page');
   const prev = document.querySelector('#prev');
   const next = document.querySelector('#next');
+  const coverCanvas = document.querySelector('#dima-visualizer');
+  const coverArtwork = coverCanvas.parentElement;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let coverRenderer;
+  let coverRendererUnavailable = false;
   let current = 0;
+
+  function syncCoverVisualizer() {
+    if (current !== 0 || document.hidden || reducedMotion.matches) {
+      coverRenderer?.stop();
+      coverArtwork.classList.remove('is-live');
+      return;
+    }
+    if (coverRendererUnavailable || typeof NCSVisualizer !== 'function') return;
+    try {
+      if (!coverRenderer) {
+        coverRenderer = new NCSVisualizer(coverCanvas, {
+          dotCount: 322,
+          motionSpeed: 0.42,
+          animateListeningEntry: false,
+          color: [1, 0.26, 0.26, 0.92, 0.025, 0.025]
+        });
+        coverRenderer.setDemoMode('listening');
+        coverRenderer.setPulsationStrength(1.5);
+      }
+      coverRenderer.start();
+      coverArtwork.classList.add('is-live');
+    } catch {
+      coverRenderer?.stop();
+      coverArtwork.classList.remove('is-live');
+      coverRendererUnavailable = true;
+    }
+  }
 
   function showSlide(index) {
     current = Math.max(0, Math.min(index, slides.length - 1));
@@ -222,6 +326,7 @@
     page.textContent = `${current + 1} / ${slides.length}`;
     prev.disabled = current === 0;
     next.disabled = current === slides.length - 1;
+    syncCoverVisualizer();
   }
 
   prev.addEventListener('click', () => showSlide(current - 1));
@@ -236,6 +341,8 @@
     }
     event.preventDefault();
   });
+  document.addEventListener('visibilitychange', syncCoverVisualizer);
+  reducedMotion.addEventListener('change', syncCoverVisualizer);
   showSlide(0);
 </script>
 </body>
