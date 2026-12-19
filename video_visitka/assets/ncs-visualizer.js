@@ -223,6 +223,7 @@ precision highp float;
 uniform sampler2D uBlurredTexture;
 uniform sampler2D uOriginalTexture;
 uniform float uSeparateGlow;
+uniform float uGlowStrength;
 in vec2 fragUV;
 in vec3 fragColor1;
 in vec3 fragColor2;
@@ -236,7 +237,7 @@ void main() {
   float isBlack = 1.0 - smoothstep(0.01, 0.2, length(fragColor1));
   
   float expandedBlur = mix(pow(blur, 0.65), blur, isBlack);
-  float value = max(orig, expandedBlur);
+  float value = max(orig, expandedBlur * uGlowStrength);
   
   if (value < 0.01) { outColor = vec4(0.0); return; }
   
@@ -516,6 +517,7 @@ class NCSVisualizer {
     this._u.uBass = U(f, 'uBass');
     this._u.uTime = U(f, 'uTime');
     this._u.uSeparateGlow = U(f, 'uSeparateGlow');
+    this._u.uGlowStrength = U(f, 'uGlowStrength');
     this._u.uBlurredTex = U(f, 'uBlurredTexture');
     this._u.uOriginalTex = U(f, 'uOriginalTexture');
 
@@ -764,7 +766,7 @@ class NCSVisualizer {
       currentRadius += Math.sin(this._motionTime * 2) * 0.01;
     }
     const uSphereRadius = currentRadius;
-    const uDotRadius = (0.9 / dotCount) * this._listeningScale;
+    const uDotRadius = (0.9 / dotCount) * this._listeningScale * (this.options.dotRadiusScale ?? 1);
     const uDotRadiusPX = uDotRadius * 0.5 * size;
     const amp3 = uAmplitude + 3;
     const uFeather = amp3 * amp3 * (45 / 1568);
@@ -805,7 +807,7 @@ class NCSVisualizer {
     gl.uniform1f(u.uDotRadius, uDotRadius);
     gl.uniform1f(u.uDotRadiusPX, uDotRadiusPX);
     gl.uniform1f(u.uAspectRatio, 1.0);
-    gl.uniform1f(u.uCenterFade, 0.2);
+    gl.uniform1f(u.uCenterFade, this.options.centerFade ?? 0.2);
     gl.uniform1i(u.uParticleTex, 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this._pf_tex);
@@ -871,6 +873,7 @@ class NCSVisualizer {
     gl.uniform3f(u.uOutputColor1, this._currentColor[0], this._currentColor[1], this._currentColor[2]);
     gl.uniform3f(u.uOutputColor2, this._currentColor[3], this._currentColor[4], this._currentColor[5]);
     gl.uniform1f(u.uSeparateGlow, this._separateGlow);
+    gl.uniform1f(u.uGlowStrength, Math.min(1, Math.max(0, this.options.glowStrength ?? 1)));
     gl.uniform1f(u.uTime, this._motionTime);
     gl.uniform1i(u.uBlurredTex, 0);
     gl.uniform1i(u.uOriginalTex, 1);
