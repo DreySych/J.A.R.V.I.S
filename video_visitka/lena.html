@@ -596,7 +596,6 @@
   img:not([hidden]) + .upload { inset: auto .7cqw .7cqw auto; font-size: 1.25cqw; }
   .media-input { position: absolute; width: 1px; height: 1px; opacity: 0; }
   .cad-frame:focus-within { outline: 2px solid #78244F; outline-offset: 3px; }
-  .result-roadmap .construction { color: #78244F; font-weight: 650; }
   @media screen and (max-aspect-ratio: 4/5) {
     .cad-frame { height: 55cqw; margin-top: 3cqw; }
     .upload, img:not([hidden]) + .upload { font-size: 3.5cqw; }
@@ -715,13 +714,15 @@
         <h3 class="accent">Лена</h3>
         <p class="role">Конструктор</p>
         <ul class="contribution-responsibilities">
-          <li>Проектирование корпуса для компонентов голосовой колонки</li>
-          <li>3D-моделирование корпуса модуля камеры</li>
-          <li>Проектирование корпуса ровера под шасси и электронику (в работе)</li>
+          <li>Проектирование модулей в КОМПАС-3D</li>
+          <li>Создание 3D-моделей корпусов камеры и колонки</li>
+          <li>Компоновка электроники и элементов корпуса</li>
+          <li>Доработка моделей под габариты электроники</li>
         </ul>
+        <p class="role">Корпус ровера в разработке</p>
       </article>
       <div class="contribution-team">
-        <article class="card"><h3>Андрей</h3><p class="role">Тимлид и программист</p><p>Сервер, ИИ-модель, школьный сайт, сборка и настройка колонки</p></article>
+        <article class="card"><h3>Андрей</h3><p class="role">Программист</p><p>Разработка сервера и прототипа колонки, интеграция ИИ-модели и школьного сайта.</p></article>
         <article class="card"><h3>Дима</h3><p class="role">Схемотехник</p><p>Прототип камеры, электроника и навигация ровера</p></article>
       </div>
     </div>
@@ -766,31 +767,68 @@
   </section>
 
   <section class="slide result-slide" aria-labelledby="result" hidden>
-    <h2 id="result">Результат и планы JARVIS</h2>
+    <h2 id="result">Результаты и планы JARVIS</h2>
     <div class="result-layout">
       <article class="result-panel result-now">
         <h3 class="accent">Промежуточные результаты</h3>
         <dl class="result-objectives">
           <div class="result-objective">
             <dt>Единое управление</dt>
-            <dd>Создали голосового ИИ-агента</dd>
+            <dd>Создали голосового агента.</dd>
           </div>
           <div class="result-objective">
             <dt>Подключение модулей</dt>
-            <dd>Реализовали регистрацию модулей на сервере</dd>
+            <dd>Модули регистрируются на сервере.</dd>
           </div>
           <div class="result-objective">
             <dt>Практическая проверка</dt>
-            <dd>Испытали работу с камерой и школьным сайтом</dd>
+            <dd>Проверили работу с камерой и школьным сайтом.</dd>
           </div>
         </dl>
       </article>
       <article class="result-panel result-next">
         <h3 class="amber">Следующие шаги</h3>
         <ul class="result-roadmap" role="list">
-          <li><strong>До февраля · Авторегистрация</strong><span>Проверим регистрацию на одном модуле.</span></li>
-          <li><strong>До марта · Ровер для доставки</strong><span class="construction">Доработаю корпус ровера под шасси и электронику.</span><span>Команда подключит ровер к JARVIS и проверит доставку.</span></li>
-          <li><strong>Март · Комплексные испытания</strong><span>Сравним время и число ручных действий в инженерном пространстве с JARVIS и без него.</span></li>
+          <li><strong>До февраля · Корректировка модели</strong><span>Уточним размеры корпуса ровера под электронику.</span></li>
+          <li><strong>До марта · Корпус ровера</strong><span>Завершим проектирование корпуса.</span></li>
+          <li><strong>Март · Комплексные испытания</strong><span>Оценим сокращение ручных операций в инженерном пространстве.</span></li>
+        </ul>
+      </article>
+    </div>
+    <p class="caption"><strong>Конструкторская часть.</strong> Готовы 3D-модели корпусов камеры и колонки.</p>
+  </section>
+
+  <section class="slide sources-slide" aria-labelledby="sources" hidden>
+    <h2 id="sources">Литература и источники</h2>
+    <div class="sources-layout">
+      <article>
+        <h3>Актуальность и сравнение аналогов</h3>
+        <ul class="sources-list">
+          <li>
+            <strong>Stanford University — AI Index Report (2026)</strong>
+            <a class="sources-url" href="https://hai.stanford.edu/ai-index/2026-ai-index-report/economy">hai.stanford.edu/ai-index/2026-ai-index-report/economy</a>
+          </li>
+          <li>
+            <strong>Яндекс — каталог умений устройств</strong>
+            <a class="sources-url" href="https://yandex.ru/dev/dialogs/smart-home/doc/ru/concepts/capability-types">yandex.ru/dev/dialogs/smart-home/doc/ru/concepts/capability-types</a>
+          </li>
+          <li>
+            <strong>Apple — сценарии в приложении «Дом»</strong>
+            <a class="sources-url" href="https://support.apple.com/ru-ru/102313">support.apple.com/ru-ru/102313</a>
+          </li>
+        </ul>
+      </article>
+      <article>
+        <h3>Конструкторская документация</h3>
+        <ul class="sources-list">
+          <li>
+            <strong>АСКОН — трёхмерные модели в КОМПАС-3D</strong>
+            <a class="sources-url" href="https://help.ascon.ru/KOMPAS/25/ru-RU/47_2_1_1_trekhmernye_modeli.html">help.ascon.ru/KOMPAS/25/ru-RU/47_2_1_1_trekhmernye_modeli.html</a>
+          </li>
+          <li>
+            <strong>АСКОН — сборки и компоновка компонентов</strong>
+            <a class="sources-url" href="https://help.ascon.ru/KOMPAS/25/ru-RU/bu1776034.html">help.ascon.ru/KOMPAS/25/ru-RU/bu1776034.html</a>
+          </li>
         </ul>
       </article>
     </div>
