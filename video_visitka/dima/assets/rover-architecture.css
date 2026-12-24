@@ -1,0 +1,22 @@
+
+.rover-architecture-slide { padding-top:3.8cqw; padding-bottom:6.2cqw; }
+.rover-architecture-slide:not([hidden]) { display:flex; flex-direction:column; justify-content:center; }
+.rover-architecture-slide h2 { font-size:4.1cqw; line-height:1.08; }
+.rover-diagram { display:block; width:100%; height:auto; overflow:visible; margin-top:2.1cqw; }
+.r-container { fill:#202020; stroke:#606060; stroke-width:1.4; }
+.r-hardware,.r-future { fill:#222; stroke:#606060; stroke-width:1.4; }
+.r-tool { fill:#181818; stroke:#454545; }
+.rover-diagram text { fill:#fff; font-family:var(--body-font); }
+.rover-diagram .r-heading { font-size:25px; font-weight:700; }
+.rover-diagram .r-device { font-size:21px; font-weight:700; }
+.rover-diagram .r-api { font:400 19px var(--label-font); }
+.rover-diagram .r-stack { font:400 18px var(--label-font); }
+.rover-diagram .r-caption { font-size:17px; fill:#c7c7c7; }
+.rover-diagram .r-protocol { font:400 17px var(--label-font); }
+.r-wire { fill:none; stroke:var(--accent); stroke-width:2; stroke-linejoin:round; }
+.r-future { stroke-dasharray:5 4; }
+@media(max-aspect-ratio:4/5) {
+.rover-architecture-slide { padding-top:9cqw; padding-bottom:18cqw; }
+.rover-architecture-slide h2 { font-size:7cqw; }
+.rover-diagram { margin-top:6cqw; }
+}

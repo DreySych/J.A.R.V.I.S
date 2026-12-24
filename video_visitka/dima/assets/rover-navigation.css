@@ -1,0 +1,25 @@
+.rover-navigation-slide { padding-top:3.8cqw; padding-bottom:6.2cqw; }
+.rover-navigation-slide:not([hidden]) { display:flex; flex-direction:column; justify-content:center; }
+.rover-navigation-slide h2 { font-size:4.1cqw; line-height:1.08; }
+.rover-architecture-slide h2 { font-size:3.85cqw; }
+.navigation-diagram { margin-top:2cqw; }
+.rover-diagram .r-section { font-size:19px; font-weight:700; fill:#d7d7d7; }
+.navigation-diagram .r-caption { font-size:18px; }
+.nav-graph path { fill:none; stroke:#777; stroke-width:2; }
+.nav-graph .nav-route { stroke:var(--accent); stroke-width:3; }
+.nav-graph circle { fill:#f0f0f0; }
+.rover-diagram .r-weight { font-size:15px; fill:#d7d7d7; }
+.nav-estimate { fill:none; stroke:#bdbdbd; stroke-width:2; stroke-dasharray:3 3; }
+.nav-corrected { fill:#fff; stroke:#fff; stroke-width:2; }
+.navigation-solution { display:grid; grid-template-columns:15cqw 1fr; align-items:start; gap:1.6cqw; margin-top:1.1cqw; padding-top:1.2cqw; border-top:1px solid #505050; }
+.navigation-solution h3 { font-size:1.35cqw; color:var(--muted); line-height:1.4; }
+.navigation-solution p { font-size:1.4cqw; line-height:1.5; }
+.navigation-solution strong { font-weight:700; }
+@media(max-aspect-ratio:4/5) {
+  .rover-navigation-slide { padding-top:9cqw; padding-bottom:18cqw; }
+  .rover-navigation-slide h2,.rover-architecture-slide h2 { font-size:7cqw; }
+  .navigation-diagram { margin-top:6cqw; }
+  .navigation-solution { grid-template-columns:1fr; gap:2cqw; margin-top:4cqw; padding-top:3cqw; }
+  .navigation-solution h3 { font-size:3.6cqw; }
+  .navigation-solution p { font-size:3.8cqw; }
+}

@@ -1,0 +1,746 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JARVIS · Видеовизитка Димы</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --body-font: "Inter", Arial, sans-serif;
+      --display-font: "Inter", Arial, sans-serif;
+      --label-font: "IBM Plex Mono", Consolas, monospace;
+      --ink: #fff;
+      --accent: #ff4545;
+      --accent-soft: #360e0e;
+      --border: #4a3737;
+      --muted: #d7d7d7;
+      --panel: #222;
+      font-family: var(--body-font);
+      background: #101010;
+      color: var(--ink);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; }
+    main { width: min(100vw, 177.78dvh); container-type: inline-size; position: relative; }
+    .slide {
+      min-height: 56.25cqw;
+      padding: 5.2cqw 6.4cqw 6.2cqw;
+      background: radial-gradient(ellipse at 92% 10%, #480b0b, transparent 60%), #171717;
+      text-align: left;
+    }
+    .slide[hidden] { display: none; }
+    h1, h2, h3, p { margin: 0; }
+    h1, h2, h3 { font-family: var(--display-font); font-weight: 700; }
+    h1 { font-size: 8.8cqw; line-height: 1; letter-spacing: -.045em; }
+    h2 { font-size: 4.9cqw; line-height: 1.08; letter-spacing: -.025em; }
+    h3 { font-size: 2.2cqw; line-height: 1.2; }
+    p, li { font-size: 1.85cqw; line-height: 1.42; }
+    .kicker { color: var(--accent); font-family: var(--label-font); font-size: 1.3cqw; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 1.65cqw; }
+    .intro { max-width: 26ch; font-size: 2.5cqw; color: var(--muted); margin-top: 1.5cqw; }
+    .project-summary { max-width: 62ch; color: var(--muted); margin-top: 1.55cqw; }
+    .cover { display: grid; grid-template-columns: 1.25fr 1fr; gap: 3cqw; align-items: center; }
+    .byline { margin-top: 3cqw; padding-top: 1.4cqw; border-top: 1px solid var(--border); }
+    .byline p { font-size: 1.55cqw; color: var(--muted); }
+    .byline p:first-child { color: var(--ink); font-size: 2.2cqw; }
+    .byline p + p { margin-top: .45cqw; }
+    .cover-visualizer {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: min(100%, 38cqw);
+      aspect-ratio: 1;
+      margin: 0;
+    }
+    .cover-visualizer::before {
+      content: "";
+      position: absolute;
+      inset: 22%;
+      border: 1px solid var(--accent);
+      border-radius: 50%;
+      background: radial-gradient(circle, #ff303022, transparent 64%);
+      box-shadow: 0 0 4cqw #ff202065, inset 0 0 2cqw #ff202044;
+    }
+    .cover-visualizer canvas { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: screen; }
+    .cover-visualizer:not(.is-live) canvas { visibility: hidden; }
+    .cover-visualizer.is-live::before { opacity: 0; }
+    .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.4cqw; margin-top: 3.2cqw; }
+    .columns + .columns { margin-top: 1.6cqw; }
+    .card { min-width: 0; padding: 1.65cqw 1.8cqw; background: var(--panel); border: 1px solid var(--border); border-radius: .65cqw; }
+    .card p + h3 { margin-top: 1.15em; }
+    .card p, .card ul { margin-top: .9cqw; }
+    .card ul { margin-bottom: 0; padding-left: 1.1em; }
+    .card li + li { margin-top: .45em; }
+    .card li::marker { color: var(--accent); }
+    .team { grid-template-columns: 1.18fr 1.12fr 1fr; gap: 1.5cqw; }
+    .team .card { padding: 1.8cqw; }
+    .team h3 { font-size: 2.65cqw; }
+    .team .team-role { color: var(--muted); font-size: 1.7cqw; margin-top: .65cqw; }
+    .team ul { margin-top: 1.35cqw; }
+    .team li { font-size: 1.75cqw; }
+    .team li + li { margin-top: .7em; }
+    .team .team-focus { border-color: var(--accent); border-top-width: .25cqw; background: linear-gradient(145deg, var(--accent-soft), var(--panel) 85%); }
+    .team-focus h3 { color: var(--accent); }
+    .team .team-focus li { font-size: 2cqw; }
+    .team-status { display: block; margin-top: .3em; color: #ffb86b; font-size: .85em; }
+    .future { background: linear-gradient(140deg, var(--accent-soft), var(--panel) 72%); }
+    .future h3 { color: var(--accent); }
+    .result-ready { border-top: .25cqw solid var(--accent); }
+    .result-ready h3 { color: var(--accent); }
+    .fill { color: var(--muted); text-decoration: underline dashed var(--accent); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    .problems { gap: 1.6cqw; }
+    .problems h3 { min-height: 2.4em; font-size: 2.45cqw; }
+    .problems .card { border-top: .2cqw solid var(--accent); }
+    .school-benefit { margin-top: 1.5cqw; padding: 1.65cqw 2cqw; border-left: .28cqw solid var(--accent); background: var(--accent-soft); }
+    .school-benefit h3 { color: var(--accent); }
+    .school-benefit p { max-width: 78ch; margin-top: .45em; }
+    .diagram { grid-template-columns: 1fr auto 1.15fr auto 1fr; gap: 1cqw; align-items: stretch; }
+    .diagram .card { padding: 1.4cqw; border: 1px solid var(--border); border-radius: .6cqw; }
+    .diagram .card:nth-of-type(2) { background: var(--accent-soft); border-color: var(--accent); }
+    .camera-flow { margin-top: 2.2cqw; }
+    .camera-flow h3 { font-size: 2.1cqw; }
+    .camera-flow p { font-size: 1.6cqw; }
+    .camera-flow .arrow { opacity: 1; }
+    .camera-flow .flow-label { margin: 0 0 .6cqw; color: var(--accent); font: 1.1cqw var(--label-font); letter-spacing: .08em; text-transform: uppercase; }
+    .camera-details { grid-template-columns: 1.4fr 1fr; gap: 1.6cqw; }
+    .camera-details .card { padding: 1.4cqw 1.6cqw; }
+    .camera-details h3 { font-size: 2cqw; }
+    .camera-details li { font-size: 1.55cqw; }
+    .api-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1cqw 1.5cqw; margin-top: 1cqw; }
+    .api-group h4 { margin: 0 0 .3cqw; color: var(--muted); font-family: var(--display-font); font-size: 1.45cqw; font-weight: 700; }
+    .api-group code { display: block; white-space: nowrap; font: 1.25cqw/1.65 var(--label-font); }
+    .api-method { color: var(--accent); }
+    .rover-details .card { padding: 1.4cqw 1.6cqw; }
+    .rover-details h3 { font-size: 2.1cqw; }
+    .rover-details p, .rover-details li { font-size: 1.65cqw; line-height: 1.35; }
+    .rover-details .media-slot { min-height: 12.5cqw; }
+    output { font-family: var(--label-font); }
+    .arrow { align-self: center; color: var(--accent); font-size: 2.4cqw; }
+    .with-media { grid-template-columns: .86fr 1.14fr; }
+    .media-slot {
+      min-height: 16cqw;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      border: 1px solid var(--border);
+      border-radius: .6cqw;
+      padding: 2.2cqw;
+      background: linear-gradient(#ffffff12 1px, transparent 1px), linear-gradient(90deg, #ffffff12 1px, transparent 1px), #1c1c1c;
+      background-position: center;
+      background-size: 1.65cqw 1.65cqw;
+    }
+    .media-slot img { display: block; max-width: 100%; max-height: 24cqw; object-fit: contain; }
+    .sources { margin-top: 2.2cqw; color: var(--muted); font-size: 1.45cqw; }
+    nav { position: absolute; bottom: 1.2cqw; inset-inline: 6.4cqw; display: flex; justify-content: space-between; align-items: center; padding-top: .75cqw; border-top: 1px solid var(--border); }
+    .controls { display: flex; gap: .35cqw; }
+    .fullscreen-button { display: grid; place-items: center; }
+    .fullscreen-button svg { width: 1.2em; height: 1.2em; }
+    .fullscreen-button .exit-icon, .fullscreen-button[data-fullscreen="true"] .enter-icon { display: none; }
+    .fullscreen-button[data-fullscreen="true"] .exit-icon { display: inline; }
+    button { font: inherit; font-size: max(16px, 1.45cqw); width: max(36px, 3cqw); aspect-ratio: 1; padding: 0; color: var(--ink); background: var(--panel); border: 1px solid var(--border); border-radius: .4cqw; cursor: pointer; }
+    button:not(:disabled):hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+    button:disabled { opacity: .35; cursor: default; }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    output { color: var(--muted); font-size: max(12px, 1.1cqw); font-variant-numeric: tabular-nums; }
+    @media (max-aspect-ratio: 4/5) {
+      body { display: block; }
+      main { width: 100%; }
+      .slide { min-height: 100dvh; padding: 9cqw 6cqw 18cqw; }
+      h1 { font-size: 13cqw; }
+      h2 { font-size: 8cqw; }
+      h3, .intro, .problems h3 { font-size: 5cqw; }
+      .problems h3 { min-height: 0; }
+      p, li { font-size: 4.25cqw; }
+      .kicker, .sources { font-size: 3.2cqw; }
+      .cover, .columns { grid-template-columns: 1fr; gap: 4cqw; }
+      .team .card { padding: 4cqw; }
+      .team h3 { font-size: 6cqw; }
+      .team .team-role { font-size: 4cqw; margin-top: 1.5cqw; }
+      .team ul { margin-top: 3cqw; }
+      .team li, .team .team-focus li { font-size: 4.25cqw; }
+      .camera-flow h3, .camera-details h3 { font-size: 5cqw; }
+      .camera-flow p, .camera-details li { font-size: 4.25cqw; }
+      .camera-flow .flow-label { font-size: 3cqw; margin-bottom: 1.5cqw; }
+      .camera-details .card { padding: 3cqw; }
+      .api-grid { grid-template-columns: 1fr; gap: 3cqw; margin-top: 3cqw; }
+      .api-group h4 { font-size: 4cqw; margin-bottom: 1cqw; }
+      .api-group code { font-size: 3.6cqw; }
+      .rover-details .card { padding: 3cqw; }
+      .rover-details h3 { font-size: 5cqw; }
+      .rover-details p, .rover-details li { font-size: 4.25cqw; }
+      .rover-details .media-slot { min-height: 30cqw; }
+      .byline { margin-top: 5cqw; padding-top: 3cqw; }
+      .byline p { font-size: 3.6cqw; }
+      .byline p:first-child { font-size: 4.5cqw; }
+      .cover-visualizer { width: min(100%, 58cqw); justify-self: center; }
+      .card, .diagram .card { padding: 3cqw; }
+      .school-benefit { margin-top: 3cqw; padding: 4cqw; }
+      .media-slot { min-height: 30cqw; }
+      .media-slot img { max-height: 55cqw; }
+      .arrow { justify-self: center; font-size: 5cqw; transform: rotate(90deg); }
+      nav { position: fixed; inset: auto 0 0; padding: 2cqw 6cqw; background: #171717; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .camera-flow .card, .camera-flow .arrow { transition: none; }
+    }
+    @media print {
+      body { display: block; }
+      main { width: 100%; }
+      .slide, .slide[hidden] { display: block; break-after: page; print-color-adjust: exact; }
+      .slide.cover { display: grid; }
+      .cover-visualizer canvas { display: none; }
+      .cover-visualizer.is-live::before { opacity: 1; }
+      .camera-flow .arrow { opacity: 1; text-shadow: none; }
+      nav { display: none; }
+    }
+  </style>
+  <link rel="stylesheet" href="assets/intro-slides.css">
+  <link rel="stylesheet" href="assets/typography.css">
+  <link rel="stylesheet" href="assets/camera-architecture.css">
+  <link rel="stylesheet" href="assets/rover-architecture.css">
+  <link rel="stylesheet" href="assets/rover-navigation.css">
+  <link rel="stylesheet" href="assets/results-sources.css">
+</head>
+<body>
+<!-- Замени текст в квадратных скобках своими словами, затем убери скобки и class="fill".
+     Для фото или схемы замени абзац-заглушку внутри media-slot на img с относительным путём и описанием alt.
+     Управление показом: стрелки, Home/End. Полноэкранный режим: F11 в браузере. -->
+<main aria-label="Видеовизитка схемотехника JARVIS">
+  <section class="slide cover" aria-labelledby="dima-cover">
+    <div>
+      <p class="kicker">Шаг в будущее · Информационные технологии</p>
+      <h1 id="dima-cover">J.A.R.V.I.S.</h1>
+      <p class="intro">Голосовой ИИ-ассистент с управлением устройствами</p>
+      <div class="byline">
+        <p><strong>Картунин Дмитрий Денисович</strong></p>
+        <p>Схемотехник · Умная камера и автономный робот-курьер</p>
+        <p>ГБОУ Школа №1517 · 10Ф класс</p>
+        <p>Научный руководитель: Ветюгов Никита Сергеевич</p>
+      </div>
+    </div>
+    <div class="cover-visualizer" aria-hidden="true"><canvas id="dima-visualizer"></canvas></div>
+  </section>
+
+  <section class="slide imported-slide context-slide" aria-labelledby="audience" hidden>
+    <h2 id="audience">Автоматизация рабочих процессов</h2>
+    <div class="intro-layout">
+      <article class="trend-panel">
+        <h3>Актуальность</h3>
+        <p class="trend-title">Переход к агентным технологиям</p>
+        <p>Компании начинают внедрять ИИ-агентов для автоматизации рабочих процессов.</p>
+      </article>
+      <article class="problem-panel">
+        <h3>Постановка проблемы</h3>
+        <div class="problem-chain">
+          <div class="problem-stage">В технических проектах используют множество устройств и сервисов</div>
+          <div class="problem-down" aria-hidden="true">↓</div>
+          <div class="problem-stage">Рутинные операции с ними приходится выполнять вручную</div>
+          <div class="problem-down" aria-hidden="true">↓</div>
+          <div class="problem-stage">В итоге остаётся меньше времени на разработку</div>
+        </div>
+      </article>
+    </div>
+    <div class="intro-purpose"><strong>Цель автоматизации:</strong><p>освободить время для содержательной работы и новых идей.</p></div>
+    <p class="intro-source">Источник по актуальности: <a href="https://hai.stanford.edu/ai-index/2026-ai-index-report/economy">Stanford University, AI Index Report (2026)</a></p>
+  </section>
+
+  <section class="slide imported-slide goal-slide" aria-labelledby="goal" hidden>
+    <h2 id="goal">Цель проекта</h2>
+    <p class="goal-statement">Создать <strong>расширяемого голосового ИИ-агента</strong> для автоматизации рутинной работы с устройствами и сервисами в инженерных пространствах.</p>
+    <h3 class="goal-objectives-label" id="goal-objectives-label">Задачи для достижения цели</h3>
+    <div class="goal-objectives" aria-labelledby="goal-objectives-label">
+      <article class="card"><h3>Объединить управление</h3></article>
+      <article class="card"><h3>Упростить подключение модулей</h3></article>
+      <article class="card"><h3>Проверить систему на практике</h3></article>
+    </div>
+  </section>
+
+  <section class="slide imported-slide modules-slide" aria-labelledby="modules" hidden>
+    <h2 id="modules">JARVIS для инженерных пространств</h2>
+    <p class="module-intro">Разрабатываем систему на примере инженерного пространства нашей школы.</p>
+    <div class="solution-map" aria-label="JARVIS объединяет модули с разными типами взаимодействия">
+      <div class="solution-branch">
+        <article class="solution-module"><h3>Голосовая колонка</h3><p>Голосовое взаимодействие</p></article>
+        <article class="solution-module"><h3>Сайт школы</h3><p>Работа с цифровыми системами</p></article>
+      </div>
+      <div class="solution-link left" aria-hidden="true"></div>
+      <article class="solution-core"><h3>JARVIS</h3><p>Единая система управления</p><small>Модульная архитектура</small></article>
+      <div class="solution-link right" aria-hidden="true"></div>
+      <div class="solution-branch">
+        <article class="solution-module"><h3>Камера</h3><p>Получение визуальных данных</p></article>
+        <article class="solution-module future"><h3>Ровер <span class="module-status">· в разработке</span></h3><p>Выполнение физических действий</p></article>
+      </div>
+    </div>
+    <p class="module-pilot">Модули выбраны для проверки разных типов взаимодействия с системой.</p>
+  </section>
+
+  <section class="slide imported-slide originality-slide" aria-labelledby="originality" hidden>
+    <h2 id="originality">Оригинальность проекта: сравнение с аналогами</h2>
+    <p class="originality-scope">Добавление нестандартной команды устройства</p>
+    <div class="originality-pairs" aria-label="Ограничения аналогов и соответствующие решения JARVIS">
+      <article class="originality-limit"><h3>Яндекс Алиса</h3><p class="originality-point"><span>Команды ограничены каталогом умного дома</span></p></article>
+      <article class="originality-limit"><h3>Home Assistant</h3><p class="originality-point"><span>Команду нужно дополнительно настроить для голосового ИИ</span></p></article>
+      <div class="originality-down" aria-hidden="true">↓</div>
+      <div class="originality-down" aria-hidden="true">↓</div>
+      <article class="originality-answer"><h3>JARVIS</h3><p class="originality-point"><b aria-hidden="true">+</b><span>Разработчик сам задаёт команды модуля</span></p><p class="originality-point"><b aria-hidden="true">+</b><span>Одного описания команды достаточно для ИИ</span></p></article>
+    </div>
+    <div class="originality-proof"><strong>Ключевое преимущество:</strong><span>меньше настроек, не нужно переписывать код JARVIS.</span></div>
+    <p class="intro-source">Источники: Яндекс: <a href="https://yandex.ru/dev/dialogs/smart-home/doc/ru/concepts/capability-types">каталог умений</a> · Home Assistant: <a href="https://www.home-assistant.io/integrations/rest_command/">REST-команды</a> и <a href="https://www.home-assistant.io/voice_control/best_practices/">голосовые сценарии</a></p>
+  </section>
+
+  <section class="slide" aria-labelledby="dima-role" hidden>
+    <h2 id="dima-role">Мой вклад в J.A.R.V.I.S.</h2>
+    <div class="columns team">
+      <article class="card team-focus">
+        <h3>Дмитрий</h3>
+        <p class="team-role">Схемотехник</p>
+        <ul>
+          <li>Умная камера на Raspberry Pi</li>
+          <li>Реализация навигации робота-курьера</li>
+          <li>Реализация всей электроники робота-курьера</li>
+        </ul>
+      </article>
+      <article class="card">
+        <h3>Андрей</h3>
+        <p class="team-role">Тимлид и программист</p>
+        <ul>
+          <li>Сервер и вызов инструментов</li>
+          <li>Подключение языковой модели</li>
+          <li>Голосовая колонка, звук и визуализатор</li>
+          <li>Интеграция School Space</li>
+        </ul>
+      </article>
+      <article class="card">
+        <h3>Лена</h3>
+        <p class="team-role">Конструктор</p>
+        <ul>
+          <li>Корпус колонки</li>
+          <li>Корпус умной камеры</li>
+          <li>Корпус робота-курьера</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="slide camera-overview-slide" aria-labelledby="dima-camera-overview" hidden>
+    <h2 id="dima-camera-overview">Зачем нужен модуль камеры</h2>
+    <p class="camera-overview-intro">Камера на Raspberry Pi с управлением через JARVIS.</p>
+    <div class="camera-overview-layout">
+      <div class="camera-overview-problems">
+        <article class="card">
+          <h3>Контроль требует присутствия</h3>
+          <p>Модуль позволяет проверять ход 3D-печати и состояние оборудования по фото и видео из другого кабинета.</p>
+        </article>
+        <article class="card">
+          <h3>Съёмка и сбор материалов вручную</h3>
+          <p>Через JARVIS можно сделать снимок, записать видео эксперимента и получить сохранённые файлы.</p>
+        </article>
+      </div>
+      <figure class="media-slot camera-overview-photo project-photo">
+        <div class="project-photo-frame"><img src="assets/photos/camera-module.jpg" width="960" height="1280" alt="Модуль камеры в оранжевом корпусе на гибком креплении рядом с катушками пластика"></div>
+        <figcaption><strong>Модуль камеры</strong><span>Камера в корпусе на регулируемом креплении.</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="slide camera-architecture-slide" aria-labelledby="dima-camera-architecture" hidden>
+    <h2 id="dima-camera-architecture">Архитектура модуля камеры</h2>
+    <div class="camera-architecture" role="group" aria-label="Голосовая колонка связана с сервером JARVIS по HTTP. Сервер обращается по HTTP к модулю камеры на Raspberry Pi. Приложение Python и Flask управляет камерой, сохраняет сведения в SQLite и записывает медиафайлы на устройство.">
+      <article class="camera-node camera-speaker">
+        <svg class="camera-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg>
+        <h3>Голосовая колонка</h3>
+        <span class="camera-tech">Raspberry Pi<br>Python</span>
+        <p class="camera-query">«Сделай фото»</p>
+      </article>
+      <div class="camera-connector"><b aria-hidden="true">↔</b><code>HTTP</code></div>
+      <article class="camera-node camera-server">
+        <svg class="camera-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M11 6.5h6M11 17.5h6"/></svg>
+        <h3>Сервер JARVIS</h3>
+        <span class="camera-tech">Python · Flask</span>
+        <span class="camera-agent">ИИ-агент</span>
+      </article>
+      <div class="camera-connector"><b aria-hidden="true">↔</b><code>HTTP</code></div>
+      <article class="camera-node camera-device">
+        <div class="camera-device-head"><h3>Модуль камеры</h3><span class="camera-tech">Raspberry Pi</span></div>
+        <div class="camera-module-grid">
+          <div class="camera-component camera-backend">
+            <h4>Python + Flask</h4>
+            <code>POST /capture_photo/</code>
+            <code>POST /start_video/</code>
+            <code>POST /stop_video/</code>
+          </div>
+          <span class="camera-inner-link horizontal" aria-hidden="true">→</span>
+          <div class="camera-component camera-sensor">
+            <svg class="camera-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 2-3h4l2 3h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>
+            <h4>Камера</h4>
+            <span class="camera-tech">Микрофон INMP441</span>
+          </div>
+          <span class="camera-inner-link to-database" aria-hidden="true">↓</span>
+          <span class="camera-inner-link to-files" aria-hidden="true">↓</span>
+          <div class="camera-component camera-database">
+            <div class="camera-data-heading"><svg class="camera-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><h4>SQLite</h4></div>
+            <span class="camera-tech">имя · тип · дата</span>
+          </div>
+          <div class="camera-component camera-files">
+            <div class="camera-data-heading"><svg class="camera-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h9l5 5v15H5Z M14 2v6h5 M8 12h8M8 16h8"/></svg><h4>Файлы</h4></div>
+            <span class="camera-tech">JPEG · MP4</span>
+          </div>
+        </div>
+      </article>
+    </div>
+    <aside class="camera-insight">
+      <div><h3>Инженерное решение</h3><p>Управление камерой вынесено в отдельный модуль.</p></div>
+      <div><h3>Цель</h3><p>Развивать функции камеры независимо от основной системы JARVIS.</p></div>
+    </aside>
+  </section>
+
+
+
+
+
+  <section class="slide camera-overview-slide" aria-labelledby="dima-rover-purpose" hidden>
+    <h2 id="dima-rover-purpose">Зачем нужен робот-курьер</h2>
+    <p class="camera-overview-intro">Разрабатываем ровер для доставки материалов между кабинетами инженерного класса.</p>
+    <div class="camera-overview-layout">
+      <div class="camera-overview-problems">
+        <article class="card">
+          <h3>Доставка между кабинетами</h3>
+          <p>Ровер должен перевозить компоненты для электроники и лабораторные наборы между учебными пространствами.</p>
+        </article>
+        <article class="card">
+          <h3>Меньше отвлечений от проектов</h3>
+          <p>Автоматизация доставки позволит ученикам и преподавателям продолжать занятия и эксперименты без перерывов на перенос материалов.</p>
+        </article>
+      </div>
+      <figure class="media-slot camera-overview-photo project-photo rover-electronics-photo">
+        <div class="project-photo-frame"><img src="assets/photos/rover-electronics.jpg" width="960" height="1280" alt="Электроника робота-курьера на столе: два мотора, ESP32 с подключёнными датчиками, Raspberry Pi и аккумулятор"></div>
+        <figcaption><strong>Электроника робота-курьера</strong><span>Raspberry Pi, ESP32, датчики, два мотора и аккумулятор.</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="slide rover-architecture-slide" aria-labelledby="dima-rover" hidden>
+<h2 id="dima-rover">Архитектура модуля робота-курьера</h2>
+<svg class="rover-diagram" viewBox="0 0 1200 490" role="img" aria-labelledby="rover-diagram-title rover-diagram-desc">
+<title id="rover-diagram-title">Raspberry Pi 3, ESP32 и периферия робота</title>
+<desc id="rover-diagram-desc">Сценарий: создать задачу, получить маршрут, проверить выполнение. Сервер JARVIS обменивается JSON по HTTP с Raspberry Pi 3. Python и Flask обрабатывают команды, Raspberry Pi 3 рассчитывает путь. Камера считывает AprilTag, SQLite хранит данные. Raspberry Pi 3 связан по UART с микроконтроллером ESP32. К ESP32 подключены моторы для управления движением, энкодеры для измерения вращения колёс, MPU6050 для измерения угловой скорости и лазерный дальномер для измерения расстояния до препятствия. MPU6050 и дальномер используют I²C.</desc>
+<defs><marker id="rover-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#ff4545"/></marker></defs>
+<rect class="r-container" x="198" y="20" width="340" height="320" rx="8"/>
+<text class="r-heading" x="220" y="56" text-anchor="start">Raspberry Pi 3</text>
+<text class="r-caption" x="220" y="84" text-anchor="start">Расчёт пути</text>
+<text class="r-stack" x="220" y="111" text-anchor="start">Python · Flask</text>
+<rect class="r-tool" x="215" y="129" width="306" height="55" rx="8"/>
+<text class="r-api" x="229" y="152" text-anchor="start">POST /tasks</text>
+<text class="r-caption" x="229" y="173" text-anchor="start">Создать задачу</text>
+<rect class="r-tool" x="215" y="194" width="306" height="55" rx="8"/>
+<text class="r-api" x="229" y="217" text-anchor="start">GET /tasks/route</text>
+<text class="r-caption" x="229" y="238" text-anchor="start">Получить маршрут</text>
+<rect class="r-tool" x="215" y="259" width="306" height="55" rx="8"/>
+<text class="r-api" x="229" y="282" text-anchor="start">GET /tasks/status</text>
+<text class="r-caption" x="229" y="303" text-anchor="start">Проверить выполнение</text>
+<rect class="r-future" x="0" y="100" width="128" height="88" rx="8"/>
+<text class="r-heading" x="64" y="137" text-anchor="middle">JARVIS</text>
+<text class="r-caption" x="64" y="164" text-anchor="middle">Сервер</text>
+<path class="r-wire r-future" d="M134 144 H192" marker-end="url(#rover-arrow)"/>
+<text class="r-protocol" x="163" y="122" text-anchor="middle">HTTP</text>
+<text class="r-protocol" x="163" y="172" text-anchor="middle">JSON</text>
+<path class="r-wire" d="M544 115 H684" marker-end="url(#rover-arrow)" marker-start="url(#rover-arrow)"/>
+<text class="r-protocol" x="614" y="96" text-anchor="middle">UART</text>
+<rect class="r-hardware" x="690" y="70" width="240" height="90" rx="8"/>
+<text class="r-heading" x="810" y="108" text-anchor="middle">ESP32</text>
+<text class="r-caption" x="810" y="137" text-anchor="middle">Микроконтроллер</text>
+<path class="r-wire" d="M936 115 H994" marker-end="url(#rover-arrow)"/>
+<rect class="r-hardware" x="1000" y="70" width="200" height="90" rx="8"/>
+<text class="r-heading" x="1100" y="102" text-anchor="middle">Моторы</text>
+<text class="r-caption" x="1100" y="128" text-anchor="middle">Управление</text>
+<text class="r-caption" x="1100" y="151" text-anchor="middle">движением</text>
+<path class="r-wire" d="M710 279 V215 H760 V166" marker-end="url(#rover-arrow)"/>
+<text class="r-protocol" x="702" y="252" text-anchor="end">Импульсы</text>
+<path class="r-wire" d="M910 279 V235 H810 V166" marker-end="url(#rover-arrow)" marker-start="url(#rover-arrow)"/>
+<text class="r-protocol" x="932" y="262" text-anchor="middle">I²C</text>
+<path class="r-wire" d="M1110 279 V200 H860 V166" marker-end="url(#rover-arrow)" marker-start="url(#rover-arrow)"/>
+<text class="r-protocol" x="1132" y="252" text-anchor="middle">I²C</text>
+<rect class="r-hardware" x="620" y="285" width="180" height="122" rx="8"/>
+<text class="r-device" x="710" y="317" text-anchor="middle">Энкодеры</text>
+<text class="r-caption" x="710" y="351" text-anchor="middle">Измерение</text>
+<text class="r-caption" x="710" y="375" text-anchor="middle">вращения колёс</text>
+<rect class="r-hardware" x="820" y="285" width="180" height="122" rx="8"/>
+<text class="r-device" x="910" y="317" text-anchor="middle">MPU6050</text>
+<text class="r-caption" x="910" y="351" text-anchor="middle">Измерение угловой</text>
+<text class="r-caption" x="910" y="375" text-anchor="middle">скорости</text>
+<rect class="r-hardware" x="1020" y="285" width="180" height="122" rx="8"/>
+<text class="r-device" x="1110" y="314" text-anchor="middle">Лазерный</text>
+<text class="r-device" x="1110" y="339" text-anchor="middle">дальномер</text>
+<text class="r-caption" x="1110" y="369" text-anchor="middle">Расстояние</text>
+<text class="r-caption" x="1110" y="393" text-anchor="middle">до препятствия</text>
+<path class="r-wire" d="M288 393 V346" marker-end="url(#rover-arrow)"/>
+<path class="r-wire" d="M458 393 V346" marker-end="url(#rover-arrow)" marker-start="url(#rover-arrow)"/>
+<rect class="r-hardware" x="198" y="400" width="200" height="88" rx="8"/>
+<text class="r-device" x="298" y="429" text-anchor="middle">Камера</text>
+<text class="r-caption" x="298" y="453" text-anchor="middle">Считывание меток</text>
+<text class="r-caption" x="298" y="477" text-anchor="middle">AprilTag</text>
+<rect class="r-hardware" x="420" y="400" width="160" height="82" rx="8"/>
+<text class="r-device" x="500" y="433" text-anchor="middle">SQLite</text>
+<text class="r-caption" x="500" y="461" text-anchor="middle">База данных</text>
+</svg>
+<p class="profile-references">Источники: <a href="https://doi.org/10.1109/70.544770">Borenstein, Feng (1996): одометрия</a><span aria-hidden="true"> · </span><a href="https://april.eecs.umich.edu/papers/details.php?name=wang2016iros">Wang, Olson (2016): AprilTag</a></p>
+  </section>
+  <section class="slide rover-navigation-slide" aria-labelledby="dima-navigation" hidden>
+    <h2 id="dima-navigation">Навигация робота-курьера</h2>
+    <svg class="rover-diagram navigation-diagram" viewBox="0 0 1200 400" role="img" aria-labelledby="navigation-title navigation-desc">
+      <title id="navigation-title">Одометрия, коррекция положения, построение маршрута</title>
+      <desc id="navigation-desc">Одна последовательность слева направо. Одометрия оценивает перемещение и курс по энкодерам и MPU6050; комплементарный фильтр объединяет оценки поворота. Проскальзывание и дрейф накапливают ошибку. Камера распознаёт AprilTag с известным положением на карте и корректирует оценку положения. Уточнённая позиция служит исходной точкой для алгоритма Дейкстры. На взвешенном графе школы он находит кратчайший маршрут до цели. Вершины: кабинеты и перекрёстки; рёбра: проходы; вес: длина пути.</desc>
+      <defs><marker id="nav-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#ff4545"/></marker></defs>
+      <rect class="r-hardware" x="0" y="20" width="320" height="110" rx="8"/>
+<text class="r-device" x="160" y="52" text-anchor="middle">Энкодеры + MPU6050</text>
+<text class="r-caption" x="160" y="84" text-anchor="middle">Комплементарный фильтр</text>
+<text class="r-caption" x="160" y="111" text-anchor="middle">Объединение оценок поворота</text>
+<rect class="r-hardware" x="410" y="20" width="330" height="110" rx="8"/>
+<text class="r-device" x="575" y="52" text-anchor="middle">Камера · AprilTag</text>
+<text class="r-caption" x="575" y="84" text-anchor="middle">Метки с известным положением</text>
+<text class="r-caption" x="575" y="111" text-anchor="middle">на карте школы</text>
+<rect class="r-hardware" x="830" y="20" width="370" height="140" rx="8"/>
+<text class="r-device" x="1015" y="51" text-anchor="middle">Школа как взвешенный граф</text>
+<g class="nav-graph"><path d="M875 80 H1155 V120 H875 Z"/><path class="nav-route" d="M875 80 H1155 V120"/><circle cx="875" cy="80" r="5"/><circle cx="1155" cy="80" r="5"/><circle cx="875" cy="120" r="5"/><circle cx="1155" cy="120" r="5"/></g>
+<text class="r-weight" x="1015" y="74" text-anchor="middle">8 м</text>
+<text class="r-weight" x="1175" y="106" text-anchor="middle">4 м</text>
+<text class="r-weight" x="1015" y="144" text-anchor="middle">16 м</text>
+<text class="r-weight" x="853" y="106" text-anchor="middle">9 м</text>
+<path class="r-wire" d="M160 136 V209" marker-end="url(#nav-arrow)"/>
+<path class="r-wire" d="M575 136 V209" marker-end="url(#nav-arrow)"/>
+<path class="r-wire" d="M1015 166 V209" marker-end="url(#nav-arrow)"/>
+<rect class="r-hardware" x="0" y="215" width="320" height="170" rx="8"/>
+<text class="r-device" x="160" y="250" text-anchor="middle">1. Одометрия</text>
+<text class="r-caption" x="160" y="282" text-anchor="middle">Оценка перемещения и курса</text>
+<text class="r-caption" x="160" y="332" text-anchor="middle">Проскальзывание и дрейф:</text>
+<text class="r-caption" x="160" y="360" text-anchor="middle">ошибка растёт со временем</text>
+<path class="r-wire" d="M326 300 H404" marker-end="url(#nav-arrow)"/>
+<rect class="r-hardware" x="410" y="215" width="330" height="170" rx="8"/>
+<text class="r-device" x="575" y="250" text-anchor="middle">2. Коррекция положения</text>
+<circle class="nav-estimate" cx="490" cy="300" r="10"/><circle class="nav-corrected" cx="660" cy="300" r="10"/>
+<path class="r-wire" d="M510 300 H638" marker-end="url(#nav-arrow)"/>
+<text class="r-caption" x="490" y="331" text-anchor="middle">Одометрия</text>
+<text class="r-caption" x="660" y="331" text-anchor="middle">По метке</text>
+<text class="r-caption" x="575" y="365" text-anchor="middle">Камера уменьшает ошибку</text>
+<path class="r-wire" d="M746 300 H824" marker-end="url(#nav-arrow)"/>
+<rect class="r-hardware" x="830" y="215" width="370" height="170" rx="8"/>
+<text class="r-device" x="1015" y="250" text-anchor="middle">3. Алгоритм Дейкстры</text>
+<text class="r-caption" x="1015" y="282" text-anchor="middle">Находит кратчайший путь</text>
+<text class="r-caption" x="1015" y="308" text-anchor="middle">от текущей точки до цели</text>
+<text class="r-caption" x="1015" y="340" text-anchor="middle">Вершины: кабинеты и перекрёстки</text>
+<text class="r-caption" x="1015" y="366" text-anchor="middle">Рёбра: проходы. Вес: длина пути</text>
+    </svg>
+    <aside class="navigation-solution">
+      <h3>Инженерное решение</h3>
+      <p><strong>Raspberry Pi 3</strong> строит маршрут, <strong>ESP32</strong> управляет движением.<br>Камера с <strong>AprilTag</strong> корректирует погрешность одометрии.</p>
+    </aside>
+  <p class="profile-references">Источники: <a href="https://doi.org/10.1109/70.544770">Borenstein, Feng (1996): одометрия</a><span aria-hidden="true"> · </span><a href="https://april.eecs.umich.edu/papers/details.php?name=wang2016iros">Wang, Olson (2016): AprilTag</a></p>
+  </section>
+
+
+  <section class="slide result-slide" aria-labelledby="result" hidden>
+    <h2 id="result">Результат и планы JARVIS</h2>
+    <div class="result-layout">
+      <article class="result-panel result-now">
+        <h3 class="accent">Промежуточные результаты</h3>
+        <dl class="result-objectives">
+          <div class="result-objective">
+            <dt>Единое управление</dt>
+            <dd>Создали голосового ИИ-агента</dd>
+          </div>
+          <div class="result-objective">
+            <dt>Подключение модулей</dt>
+            <dd>Реализовали регистрацию модулей на сервере</dd>
+          </div>
+          <div class="result-objective">
+            <dt>Практическая проверка</dt>
+            <dd>Испытали работу с камерой и школьным сайтом</dd>
+          </div>
+        </dl>
+      </article>
+      <article class="result-panel result-next">
+        <h3 class="amber">Следующие шаги</h3>
+        <ul class="result-roadmap" role="list">
+          <li><strong>До февраля · Автоматическая регистрация</strong><span>Проверим регистрацию на одном модуле.</span></li>
+          <li><strong>До марта · Ровер для доставки</strong><span>Подключим ровер к JARVIS и проверим сценарий доставки.</span></li>
+          <li><strong>Март · Комплексные испытания</strong><span>Оценим сокращение ручных операций в инженерном пространстве.</span></li>
+        </ul>
+      </article>
+    </div>
+  </section>
+  <section class="slide sources-slide" aria-labelledby="sources" hidden>
+    <h2 id="sources">Литература и источники</h2>
+    <div class="sources-layout">
+      <article>
+        <h3>Актуальность и сравнение аналогов</h3>
+        <ul class="sources-list">
+          <li><strong>Stanford University: AI Index Report (2026)</strong><a class="sources-url" href="https://hai.stanford.edu/ai-index/2026-ai-index-report/economy">hai.stanford.edu/ai-index/2026-ai-index-report/economy</a></li>
+          <li><strong>Яндекс: каталог умений устройств</strong><a class="sources-url" href="https://yandex.ru/dev/dialogs/smart-home/doc/ru/concepts/capability-types">yandex.ru/dev/dialogs/smart-home/doc/ru/concepts/capability-types</a></li>
+          <li><strong>Home Assistant: команды и голосовые сценарии</strong><a class="sources-url" href="https://www.home-assistant.io/integrations/rest_command/">www.home-assistant.io/integrations/rest_command/</a><a class="sources-url" href="https://www.home-assistant.io/voice_control/best_practices/">www.home-assistant.io/voice_control/best_practices/</a></li>
+        </ul>
+      </article>
+      <article>
+        <h3>Одометрия и визуальная навигация</h3>
+        <ul class="sources-list research-list">
+          <li>
+            <strong>J. Borenstein, L. Feng (1996)</strong>
+            <a class="sources-paper" href="https://doi.org/10.1109/70.544770">Measurement and Correction of Systematic Odometry Errors in Mobile Robots</a>
+            <p class="sources-publication">IEEE Transactions on Robotics and Automation, 12(6), pp. 869-880.</p>
+            <p class="sources-topic">Ошибки колёсной одометрии и способы их уменьшения.</p>
+          </li>
+          <li>
+            <strong>J. Wang, E. Olson (2016)</strong>
+            <a class="sources-paper" href="https://april.eecs.umich.edu/papers/details.php?name=wang2016iros">AprilTag 2: Efficient and robust fiducial detection</a>
+            <p class="sources-publication">IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS), pp. 4193-4198.</p>
+            <p class="sources-topic">Распознавание визуальных меток для определения положения.</p>
+          </li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <nav aria-label="Переключение слайдов">
+    <output id="page" aria-live="polite"></output>
+    <div class="controls">
+      <button id="prev" type="button" aria-label="Предыдущий слайд">←</button>
+      <button id="next" type="button" aria-label="Следующий слайд">→</button>
+      <button id="full" class="fullscreen-button" type="button" aria-label="Во весь экран" title="Во весь экран">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path class="enter-icon" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>
+          <path class="exit-icon" d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/>
+        </svg>
+      </button>
+    </div>
+  </nav>
+</main>
+<script src="assets/ncs-visualizer.js"></script>
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  const page = document.querySelector('#page');
+  const prev = document.querySelector('#prev');
+  const next = document.querySelector('#next');
+  const full = document.querySelector('#full');
+  const coverCanvas = document.querySelector('#dima-visualizer');
+  const coverArtwork = coverCanvas.parentElement;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let coverRenderer;
+  let coverRendererUnavailable = false;
+  let current = 0;
+  let entranceAnimations = [];
+
+  function canAnimate() {
+    return !reducedMotion.matches && !document.hidden;
+  }
+
+  function stopEntrance() {
+    entranceAnimations.forEach(animation => animation.cancel());
+    entranceAnimations = [];
+  }
+
+  function animateEntrance(slide, direction) {
+    stopEntrance();
+    if (!canAnimate() || typeof slide.animate !== 'function') return;
+    const elements = [...slide.querySelectorAll(':scope > .kicker, :scope > h2, .cover > div, .card, .media-slot, .school-benefit, .project-summary, .sources, .trend-panel, .problem-panel, .intro-purpose, .intro-source, .goal-statement, .goal-objectives-label, .solution-map, .module-intro, .module-pilot, .originality-scope, .originality-limit, .originality-answer, .originality-down, .originality-proof, .result-panel, .sources-layout > article, .camera-node, .camera-connector, .camera-insight, .rover-stage, .rover-peripheral-group, .rover-engineering')];
+    if (slide.classList.contains('cover')) {
+      elements.push(...slide.children);
+    }
+    [...new Set(elements)].forEach((element, index) => {
+      entranceAnimations.push(element.animate([
+        { opacity: 0, transform: `translateY(${direction < 0 ? '-1' : '1'}cqw)` },
+        { opacity: 1, transform: 'translateY(0)' }
+      ], { duration: 480, delay: Math.min(index, 6) * 85, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' }));
+    });
+  }
+
+  function syncMotion() {
+    stopEntrance();
+    syncCoverVisualizer();
+  }
+
+  function syncCoverVisualizer() {
+    if (current !== 0 || !canAnimate()) {
+      coverRenderer?.stop();
+      coverArtwork.classList.toggle('is-live', current === 0 && Boolean(coverRenderer) && !coverRendererUnavailable);
+      return;
+    }
+    if (coverRendererUnavailable || typeof NCSVisualizer !== 'function') return;
+    try {
+      if (!coverRenderer) {
+        coverRenderer = new NCSVisualizer(coverCanvas, {
+          dotCount: 384,
+          motionSpeed: 0.42,
+          animateListeningEntry: false,
+          noiseFrequency: 3.2,
+          noiseAmplitude: 0.22,
+          centerFade: 0.3,
+          dotRadiusScale: 1.05,
+          maxPixelRatio: 1.5,
+          color: [1, 0.27, 0.27, 0.92, 0.025, 0.025]
+        });
+        coverRenderer.setDemoMode('listening');
+        coverRenderer.setPulsationStrength(1.5);
+      }
+      coverRenderer.start();
+      coverArtwork.classList.add('is-live');
+    } catch {
+      coverRenderer?.stop();
+      coverArtwork.classList.remove('is-live');
+      coverRendererUnavailable = true;
+    }
+  }
+
+  function showSlide(index) {
+    const previous = current;
+    current = Math.max(0, Math.min(index, slides.length - 1));
+    slides.forEach((slide, position) => { slide.hidden = position !== current; });
+    page.textContent = `${current + 1} / ${slides.length}`;
+    prev.disabled = current === 0;
+    next.disabled = current === slides.length - 1;
+    syncMotion();
+    animateEntrance(slides[current], Math.sign(current - previous));
+    if (current !== previous) window.scrollTo(0, 0);
+  }
+
+  prev.addEventListener('click', () => showSlide(current - 1));
+  next.addEventListener('click', () => showSlide(current + 1));
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      full.title = 'Полноэкранный режим доступен через F11 в браузере';
+    }
+  }
+
+  function syncFullscreen() {
+    const active = Boolean(document.fullscreenElement);
+    const label = active ? 'Выйти из полноэкранного режима' : 'Во весь экран';
+    full.dataset.fullscreen = String(active);
+    full.setAttribute('aria-label', label);
+    full.title = label;
+  }
+
+  full.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', syncFullscreen);
+  document.addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) || event.target.isContentEditable) return;
+    switch (event.key) {
+      case 'ArrowLeft': showSlide(current - 1); break;
+      case 'ArrowRight': showSlide(current + 1); break;
+      case 'Home': showSlide(0); break;
+      case 'End': showSlide(slides.length - 1); break;
+      case 'f':
+      case 'F': if (!event.repeat) toggleFullscreen(); break;
+      default: return;
+    }
+    event.preventDefault();
+  });
+  document.addEventListener('visibilitychange', syncMotion);
+  window.addEventListener('pagehide', () => { stopEntrance(); coverRenderer?.stop(); });
+  reducedMotion.addEventListener('change', syncMotion);
+  syncFullscreen();
+  showSlide(0);
+</script>
+</body>
+</html>

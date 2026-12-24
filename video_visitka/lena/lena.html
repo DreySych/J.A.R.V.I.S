@@ -596,7 +596,19 @@
   img:not([hidden]) + .upload { inset: auto .7cqw .7cqw auto; font-size: 1.25cqw; }
   .media-input { position: absolute; width: 1px; height: 1px; opacity: 0; }
   .cad-frame:focus-within { outline: 2px solid #78244F; outline-offset: 3px; }
+  .speaker-views { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4cqw; margin-top: 2cqw; }
+  .speaker-views .cad-frame { height: 29cqw; margin: 0; background: white; }
+  .speaker-views figcaption { position: absolute; top: calc(100% + .6cqw); font-size: 1.55cqw; color: #71415D; }
+  .camera-view { width: min(100%, 49.56cqw); height: 34cqw; margin-inline: auto; }
+  .speaker-views img, .camera-view img { border-radius: inherit; }
+  .cad-frame img:not([hidden]) + .upload { inset: 0; }
+  .cad-frame img:not([hidden]) + .upload span { opacity: 0; }
+  .cad-frame:focus-within img:not([hidden]) + .upload span { opacity: 1; }
   @media screen and (max-aspect-ratio: 4/5) {
+    .speaker-views { grid-template-columns: 1fr; gap: 8cqw; margin-top: 4cqw; }
+    .speaker-views .cad-frame { height: 48cqw; }
+    .speaker-views figcaption { font-size: 3.5cqw; }
+    .camera-view { width: 100%; }
     .cad-frame { height: 55cqw; margin-top: 3cqw; }
     .upload, img:not([hidden]) + .upload { font-size: 3.5cqw; }
   }
@@ -615,7 +627,7 @@
   <section class="slide" aria-labelledby="cover">
     <div class="hero">
       <div>
-        <p class="kicker">Шаг в будущее · Информационные технологии</p>
+        <p class="kicker">Шаг в будущее · Робототехнические системы</p>
         <h1 id="cover">J.A.R.V.I.S.</h1>
         <p class="intro">Голосовой ИИ-ассистент с управлением устройствами</p>
         <div class="byline">
@@ -733,21 +745,28 @@
     <header>
       <p class="kicker">3D-моделирование</p>
       <h2 id="speaker">Корпус голосовой колонки</h2>
-      <p class="module-intro">Общий вид корпуса и размещение компонентов.</p>
     </header>
-    <figure class="card cad-frame" data-default="assets/lena-speaker.png">
-      <img alt="3D-модель корпуса голосовой колонки" hidden>
-      <label class="upload" for="speaker-image"><span>Добавить скриншот модели колонки</span></label>
-      <input class="media-input" id="speaker-image" type="file" accept="image/*">
-    </figure>
+    <div class="speaker-views">
+      <figure class="card cad-frame" data-default="assets/lena-speaker.jpg">
+        <img alt="3D-модель корпуса колонки с боковой перфорацией и верхней решёткой" hidden>
+        <label class="upload" for="speaker-image" title="Заменить общий вид колонки"><span>Добавить общий вид колонки</span></label>
+        <input class="media-input" id="speaker-image" type="file" accept="image/*">
+        <figcaption>Общий вид</figcaption>
+      </figure>
+      <figure class="card cad-frame" data-default="assets/lena-speaker-inside.jpg">
+        <img alt="Внутренняя часть корпуса колонки в разрезе" hidden>
+        <label class="upload" for="speaker-inside-image" title="Заменить вид изнутри"><span>Добавить вид изнутри</span></label>
+        <input class="media-input" id="speaker-inside-image" type="file" accept="image/*">
+        <figcaption>Вид изнутри</figcaption>
+      </figure>
+    </div>
   </section>
   <section class="slide cad-slide" aria-labelledby="camera" hidden>
     <header>
       <p class="kicker">3D-моделирование</p>
       <h2 id="camera">Корпус модуля камеры</h2>
-      <p class="module-intro">Крепление камеры и положение объектива в корпусе.</p>
     </header>
-    <figure class="card cad-frame" data-default="assets/lena-camera.png">
+    <figure class="card cad-frame camera-view" data-default="assets/lena-camera.jpg">
       <img alt="3D-модель корпуса модуля камеры" hidden>
       <label class="upload" for="camera-image"><span>Добавить скриншот модели камеры</span></label>
       <input class="media-input" id="camera-image" type="file" accept="image/*">

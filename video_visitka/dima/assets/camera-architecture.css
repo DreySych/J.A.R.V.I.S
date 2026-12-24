@@ -1,0 +1,94 @@
+.camera-overview-slide h2 { font-size: 4.45cqw; line-height: 1.08; }
+.camera-overview-intro { margin-top: 1.2cqw; color: var(--muted); font-size: 1.85cqw; }
+.camera-overview-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5cqw; margin-top: 2.4cqw; align-items: stretch; }
+.camera-overview-problems { display: grid; gap: 1.3cqw; }
+.camera-overview-problems .card { padding: 1.6cqw 1.8cqw; border-color: #505050; }
+.camera-overview-problems h3 { font-size: 2cqw; line-height: 1.2; }
+.camera-overview-problems p { font-size: 1.6cqw; line-height: 1.4; }
+.camera-overview-photo { margin: 0; min-height: 23cqw; border-color: #505050; }
+.camera-overview-photo figcaption { color: var(--muted); font-size: 1.6cqw; }
+.camera-overview-photo.project-photo { display:flex; flex-direction:column; align-items:stretch; padding:0; min-height:0; overflow:hidden; background:#222; text-align:left; }
+.project-photo-frame { position:relative; height:27cqw; overflow:hidden; background:#191919; }
+.project-photo-frame img { position:absolute; inset:0; width:100%; height:100%; max-width:none; max-height:none; object-fit:cover; object-position:center 43%; }
+.rover-electronics-photo .project-photo-frame img { inset:auto; left:50%; top:50%; width:27cqw; height:36cqw; transform:translate(-50%,-50%) rotate(270deg); object-fit:contain; }
+.camera-overview-photo.project-photo figcaption { padding:1cqw 1.2cqw; font-size:1.25cqw; line-height:1.4; }
+.project-photo figcaption strong,.project-photo figcaption span { display:block; }
+.project-photo figcaption strong { color:var(--ink); margin-bottom:.3cqw; font-size:1.4cqw; }
+.camera-architecture-slide { padding-top: 4.5cqw; padding-bottom: 6.2cqw; }
+.camera-architecture-slide h2 { font-size: 4.45cqw; line-height: 1.08; }
+.camera-architecture-slide .kicker { margin-bottom: 1.2cqw; }
+.camera-architecture { display: grid; grid-template-columns: minmax(0, 1fr) 5cqw minmax(0, 1.05fr) 5cqw minmax(0, 2.1fr); align-items: center; margin-top: 2.5cqw; }
+.camera-node { min-width: 0; padding: 1.45cqw; border: 1px solid #505050; border-radius: .85cqw; background: var(--panel); }
+.camera-speaker, .camera-server { text-align: center; }
+.camera-node h3 { font-size: 1.9cqw; line-height: 1.2; }
+.camera-node .camera-tech { display: block; color: var(--muted); font: 400 1.1cqw/1.5 var(--label-font); }
+.camera-node > .camera-tech { margin-top: 1cqw; }
+.camera-query { margin-top: 1.1cqw; color: var(--muted); font-size: 1.45cqw; line-height: 1.35; }
+.camera-server .camera-agent { display: inline-block; margin-top: 1.15cqw; padding: .5cqw .7cqw; border: 1px solid #505050; border-radius: .4cqw; color: var(--muted); font-size: 1.3cqw; }
+.camera-icon { display: block; width: 2.7cqw; height: 2.7cqw; margin: 0 auto 1.1cqw; color: #c4c4c4; }
+.camera-connector { display: grid; justify-items: center; align-content: center; gap: .55cqw; color: var(--accent); }
+.camera-connector b { font-size: 3.2cqw; line-height: 1; font-weight: 400; }
+.camera-connector code { font: 400 1.15cqw/1 var(--label-font); color: var(--muted); }
+.camera-device { padding: 1.5cqw; }
+.camera-device-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1cqw; margin-bottom: 1.2cqw; }
+.camera-device-head h3 { color: var(--ink); font-size: 2cqw; }
+.camera-device-head .camera-tech { white-space: nowrap; }
+.camera-module-grid { display: grid; grid-template-columns: minmax(0, 1fr) 2cqw minmax(0, 1fr); grid-template-rows: auto 2.1cqw auto; align-items: stretch; }
+.camera-component { min-width: 0; padding: 1cqw .85cqw; border: 1px solid #454545; border-radius: .55cqw; background: #171717; }
+.camera-component h4 { margin: 0; font-size: 1.6cqw; line-height: 1.25; }
+.camera-component .camera-tech { margin-top: .55cqw; font-size: 1.05cqw; }
+.camera-backend { grid-column: 1; grid-row: 1; }
+.camera-backend code { display: block; white-space: nowrap; color: var(--muted); font: 400 .93cqw/1.8 var(--label-font); }
+.camera-backend h4 { margin-bottom: .7cqw; }
+.camera-sensor { grid-column: 3; grid-row: 1; display: grid; align-content: center; justify-items: center; text-align: center; }
+.camera-sensor .camera-icon { width: 3cqw; height: 3cqw; margin-bottom: .6cqw; }
+.camera-inner-link { display: grid; place-items: center; color: var(--accent); font-size: 2.2cqw; line-height: 1; }
+.camera-inner-link.horizontal { grid-column: 2; grid-row: 1; }
+.camera-inner-link.to-database { grid-column: 1; grid-row: 2; }
+.camera-inner-link.to-files { grid-column: 3; grid-row: 2; }
+.camera-database { grid-column: 1; grid-row: 3; }
+.camera-files { grid-column: 3; grid-row: 3; }
+.camera-data-heading { display: flex; align-items: center; gap: .65cqw; }
+.camera-data-heading .camera-icon { width: 1.8cqw; height: 1.8cqw; margin: 0; flex: 0 0 auto; }
+.camera-insight { display: grid; grid-template-columns: 1.25fr 1fr; gap: 3cqw; margin-top: 1.7cqw; padding-top: 1.25cqw; border-top: 1px solid #454545; }
+.camera-insight h3 { margin: 0; color: var(--muted); font-size: 1.3cqw; line-height: 1.25; }
+.camera-insight p { margin-top: .5cqw; font-size: 1.45cqw; line-height: 1.4; }
+@media (max-aspect-ratio: 4/5) {
+  .camera-overview-slide h2 { font-size: 7.5cqw; }
+  .camera-overview-intro { margin-top: 3cqw; font-size: 4.25cqw; }
+  .camera-overview-layout { grid-template-columns: 1fr; gap: 4cqw; margin-top: 5cqw; }
+  .camera-overview-problems { gap: 3cqw; }
+  .camera-overview-problems .card { padding: 4cqw; }
+  .camera-overview-problems h3 { font-size: 5cqw; }
+  .camera-overview-problems p, .camera-overview-photo figcaption { font-size: 4.25cqw; }
+  .camera-overview-photo { min-height: 50cqw; }
+  .project-photo-frame { height:57cqw; }
+  .rover-electronics-photo .project-photo-frame img { width:57cqw; height:76cqw; }
+  .camera-overview-photo.project-photo figcaption { padding:3cqw; font-size:3.4cqw; }
+  .project-photo figcaption strong { font-size:3.8cqw; margin-bottom:1cqw; }
+  .camera-architecture-slide { padding-top: 9cqw; padding-bottom: 18cqw; }
+  .camera-architecture-slide h2 { font-size: 7.5cqw; }
+  .camera-architecture { grid-template-columns: 1fr; gap: 3cqw; margin-top: 5cqw; }
+  .camera-node { padding: 4cqw; border-radius: 2cqw; }
+  .camera-node h3, .camera-device-head h3 { font-size: 5.3cqw; }
+  .camera-node .camera-tech { font-size: 3.4cqw; }
+  .camera-query { margin-top: 3cqw; font-size: 4.25cqw; }
+  .camera-server .camera-agent { font-size: 3.8cqw; margin-top: 3cqw; padding: 1.5cqw 2cqw; }
+  .camera-icon { width: 7cqw; height: 7cqw; margin-bottom: 3cqw; }
+  .camera-connector { grid-template-columns: auto auto; align-items: center; gap: 3cqw; }
+  .camera-connector b { transform: rotate(90deg); font-size: 7cqw; }
+  .camera-connector code { font-size: 3.5cqw; }
+  .camera-device-head { flex-wrap: wrap; gap: 2cqw; margin-bottom: 3cqw; }
+  .camera-module-grid { grid-template-columns: minmax(0, 1fr) 4cqw minmax(0, 1fr); grid-template-rows: auto 5cqw auto; }
+  .camera-component { padding: 2.5cqw 2cqw; border-radius: 1.5cqw; }
+  .camera-component h4 { font-size: 3.8cqw; }
+  .camera-component .camera-tech { font-size: 2.7cqw; margin-top: 1.5cqw; }
+  .camera-backend code { font-size: 2.25cqw; }
+  .camera-sensor .camera-icon { width: 7cqw; height: 7cqw; margin-bottom: 2cqw; }
+  .camera-inner-link { font-size: 5cqw; }
+  .camera-data-heading { gap: 1.5cqw; }
+  .camera-data-heading .camera-icon { width: 4cqw; height: 4cqw; }
+  .camera-insight { grid-template-columns: 1fr; gap: 3cqw; padding-top: 3cqw; margin-top: 4cqw; }
+  .camera-insight h3 { font-size: 3.8cqw; }
+  .camera-insight p { margin-top: 1.5cqw; font-size: 4cqw; }
+}

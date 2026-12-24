@@ -1,0 +1,61 @@
+@font-face {
+  font-family: "Inter";
+  src: url("fonts/Inter-Variable.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("fonts/IBMPlexMono-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+body {
+  font-weight: 400;
+  font-optical-sizing: auto;
+  font-synthesis: none;
+}
+
+h1, h2, h3, h4, strong, b,
+.imported-slide h2,
+.imported-slide h3,
+.imported-slide .trend-panel h3,
+.imported-slide .goal-objectives-label {
+  font-weight: 700;
+}
+
+.imported-slide p,
+.imported-slide li,
+.imported-slide small,
+.imported-slide .problem-stage,
+.imported-slide .intro-purpose p,
+.imported-slide .solution-core p,
+.imported-slide .solution-module .module-status,
+.imported-slide .originality-scope,
+.imported-slide .originality-point,
+.imported-slide .originality-proof {
+  font-weight: 400;
+}
+
+.imported-slide .trend-panel .trend-title,
+.imported-slide .goal-statement,
+.imported-slide .goal-statement strong {
+  font-weight: 700;
+}
+
+.kicker,
+.imported-slide .kicker,
+code, output, .flow-label {
+  font-family: var(--label-font);
+  font-weight: 400;
+}
+
+.imported-slide.goal-slide .goal-objectives-label,
+.imported-slide.goal-slide .goal-objectives h3 {
+  color: #ffffff;
+  font-weight: 700;
+}
