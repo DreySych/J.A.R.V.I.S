@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JARVIS · Дмитрий · Камера и робот-курьер</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --body-font: "Inter", Arial, sans-serif;
+      --display-font: "Inter", Arial, sans-serif;
+      --label-font: "IBM Plex Mono", Consolas, monospace;
+      --ink: #fff;
+      --accent: #ff4545;
+      --accent-soft: #360e0e;
+      --border: #4a3737;
+      --muted: #d7d7d7;
+      --panel: #222;
+      font-family: var(--body-font);
+      background: #101010;
+      color: var(--ink);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; }
+    main { width: min(100%, 177.7777778dvh); min-width: 0; container-type: inline-size; position: relative; }
+    .slide {
+      min-height: 56.25cqw;
+      padding: 5.2cqw 6.4cqw 6.2cqw;
+      background: radial-gradient(ellipse at 92% 10%, #480b0b, transparent 60%), #171717;
+      text-align: left;
+    }
+    .slide[hidden] { display: none; }
+    h1, h2, h3, p { margin: 0; }
+    h1, h2, h3 { font-family: var(--display-font); font-weight: 700; }
+    h1 { font-size: 8.8cqw; line-height: 1; letter-spacing: -.045em; }
+    h2 { font-size: 4.9cqw; line-height: 1.08; letter-spacing: -.025em; }
+    h3 { font-size: 2.2cqw; line-height: 1.2; }
+    p, li { font-size: 1.85cqw; line-height: 1.42; }
+    .kicker { color: var(--accent); font-family: var(--label-font); font-size: 1.3cqw; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 1.65cqw; }
+    .intro { max-width: 26ch; font-size: 2.5cqw; color: var(--muted); margin-top: 1.5cqw; }
+    .cover { display: grid; grid-template-columns: 1.25fr 1fr; gap: 3cqw; align-items: center; }
+    .byline { margin-top: 3cqw; padding-top: 1.4cqw; border-top: 1px solid var(--border); }
+    .byline p { font-size: 1.55cqw; color: var(--muted); }
+    .byline p:first-child { color: var(--ink); font-size: 2.2cqw; }
+    .byline p + p { margin-top: .45cqw; }
+    .cover-visualizer {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: min(100%, 38cqw);
+      aspect-ratio: 1;
+      margin: 0;
+    }
+    .cover-visualizer::before {
+      content: "";
+      position: absolute;
+      inset: 22%;
+      border: 1px solid var(--accent);
+      border-radius: 50%;
+      background: radial-gradient(circle, #ff303022, transparent 64%);
+      box-shadow: 0 0 4cqw #ff202065, inset 0 0 2cqw #ff202044;
+    }
+    .cover-visualizer canvas { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: screen; }
+    .cover-visualizer:not(.is-live) canvas { visibility: hidden; }
+    .cover-visualizer.is-live::before { opacity: 0; }
+    nav { position: absolute; bottom: 1.2cqw; inset-inline: 6.4cqw; display: flex; justify-content: space-between; align-items: center; padding-top: .75cqw; border-top: 1px solid var(--border); }
+    .controls { display: flex; gap: .35cqw; }
+    .fullscreen-button { display: grid; place-items: center; }
+    .fullscreen-button svg { width: 1.2em; height: 1.2em; }
+    .fullscreen-button .exit-icon, .fullscreen-button[data-fullscreen="true"] .enter-icon { display: none; }
+    .fullscreen-button[data-fullscreen="true"] .exit-icon { display: inline; }
+    button { font: inherit; font-size: max(16px, 1.45cqw); width: max(36px, 3cqw); aspect-ratio: 1; padding: 0; color: var(--ink); background: var(--panel); border: 1px solid var(--border); border-radius: .4cqw; cursor: pointer; }
+    button:not(:disabled):hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+    button:disabled { opacity: .35; cursor: default; }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    output { color: var(--muted); font-size: max(12px, 1.1cqw); font-variant-numeric: tabular-nums; }
+
+    [hidden] { display: none !important; }
+    .slide:not([hidden]) { display:flex; flex-direction:column; justify-content:center; }
+    .slide:not(.cover) { overflow-wrap:break-word; }
+    .slide.cover:not([hidden]) { display:grid; }
+    .slide { min-height:56.25cqw; padding:4.5cqw 6.4cqw 6.7cqw; }
+    .byline p { font-size:1.6cqw; }
+    .byline p:first-child { font-size:2cqw; }
+    .intro { font-size:2.35cqw; }
+    h2 { font-size:4.15cqw; line-height:1.08; letter-spacing:-.043em; text-wrap:balance; }
+    h3 { font-size:2.15cqw; line-height:1.2; }
+    .kicker { font:400 1.48cqw/1.3 var(--label-font); color:#ff8585; margin-bottom:1.15cqw; letter-spacing:.065em; text-transform:uppercase; }
+    .split { display:grid; grid-template-columns:1fr 1fr; gap:4cqw; align-items:center; margin-top:2.5cqw; }
+    .split > * { min-width:0; }
+    .statement { font-size:2.75cqw; font-weight:600; line-height:1.26; letter-spacing:-.022em; }
+    .highlight { color:#ff9696; }
+    .details { margin:0; }
+    .details > div { padding:1.18cqw 0; border-top:1px solid #665050; }
+    .details dt { font-weight:700; font-size:2cqw; line-height:1.22; }
+    .details dd { margin:.4cqw 0 0; color:var(--muted); font-size:1.77cqw; line-height:1.36; }
+    .note { border-left:.25cqw solid var(--accent); margin-top:2cqw; padding-left:1.4cqw; font-size:1.8cqw; line-height:1.38; color:var(--muted); }
+    .note strong { color:white; }
+    .author { grid-template-columns:1.35fr 1fr; }
+    .author .details dt { font-size:2.35cqw; }
+    .author .details dd { font-size:1.96cqw; }
+    .photo-layout { grid-template-columns:1.05fr 1fr; gap:3.3cqw; margin-top:2cqw; }
+    figure { margin:0; }
+    .photo-layout img { display:block; width:100%; height:27cqw; object-fit:cover; object-position:50% 42%; border-radius:.6cqw; }
+    figcaption { margin-top:.7cqw; font-size:1.5cqw; line-height:1.3; color:var(--muted); }
+    .bench { position:relative; height:27cqw; overflow:hidden; background:#151515; border-radius:.6cqw; }
+    .bench img { position:absolute; width:27cqw; height:36cqw; left:50%; top:50%; transform:translate(-50%,-50%) rotate(270deg); object-fit:contain; }
+    .quote { font-size:3.35cqw; line-height:1.18; letter-spacing:-.035em; font-weight:700; }
+    .explanation { color:var(--muted); font-size:1.94cqw; line-height:1.4; margin-top:1.4cqw; }
+    .explanation strong { color:var(--ink); }
+    .steps { padding:0; margin:2.2cqw 0 0; list-style:none; }
+    .steps li { display:grid; grid-template-columns:29% 1fr; align-items:baseline; gap:2.2cqw; border-top:1px solid #604545; padding:1.35cqw 0; font-size:1.95cqw; line-height:1.36; color:var(--muted); }
+    .steps strong { font-size:2.12cqw; line-height:1.2; color:#ff9494; }
+    .route { grid-template-columns:1fr 1fr; }
+    .route-map { display:block; width:100%; }
+    .nav-graph path { fill:none; stroke:#888; stroke-width:2; }
+    .nav-graph .nav-route { stroke:#ff5151; stroke-width:3; }
+    .nav-graph circle { fill:#fff; }
+    .r-weight { fill:#fff; font:600 16px var(--body-font); }
+    .distance { font-size:4.2cqw; line-height:1.1; font-weight:700; letter-spacing:-.045em; }
+    .comparison { font-size:2.25cqw; color:var(--muted); margin-top:1.3cqw; }
+    .results { align-items:start; gap:3.6cqw; }
+    .results h3 { color:#ff9191; margin-bottom:1.1cqw; }
+    .results .details dt { font-size:1.76cqw; }
+    .results .details dd { font-size:1.67cqw; }
+    .results .details > div { padding:1cqw 0; }
+    .reading { list-style:none; padding:0; margin:2.2cqw 0 0; }
+    .reading li { padding:1.1cqw 0; border-top:1px solid #695252; }
+    .reading a { color:#fff; font-size:2.12cqw; text-underline-offset:.18em; text-decoration-color:#ff7979; }
+    .reading span { display:block; margin-top:.5cqw; font-size:1.65cqw; color:var(--muted); }
+    .reading a:focus-visible { outline:2px solid #ff8585; }
+    @media screen and (max-aspect-ratio:4/5) {
+      body { display:block; }
+      main { width:100%; }
+      .slide { min-height:100dvh; padding:7cqw 6cqw 22cqw; }
+      .slide.cover:not([hidden]), .split, .steps li { grid-template-columns:1fr; gap:3cqw; }
+      .cover-visualizer { width:48cqw; justify-self:center; }
+      h1 { font-size:13cqw; }
+      h2 { font-size:7.8cqw; }
+      .slide .kicker, figcaption, .byline p, .reading span { font-size:3.5cqw; }
+      .intro, .byline p:first-child, .details dd, .results .details dd, .author .details dd,
+      .explanation, .note, .steps li, .reading a { font-size:4.25cqw; }
+      h3, .details dt, .results .details dt, .author .details dt, .steps strong, .comparison { font-size:4.8cqw; }
+      .quote, .statement, .distance { font-size:6.1cqw; }
+      .split,.steps,.reading { margin-top:5cqw; }
+      .details > div,.results .details > div,.steps li,.reading li { padding:2.5cqw 0; }
+      .photo-layout figure > img, .bench { height:47cqw; }
+      .bench img { width:47cqw; height:62.67cqw; }
+      .route-map { width:85%; margin:auto; }
+      nav:not([hidden]) { position:fixed; inset:auto 0 0; padding:2cqw 6cqw; background:#171717; }
+      button { min-width:42px; }
+    }
+    @media print {
+      @page { size: 13.33333in 7.5in; margin:0; }
+      body { display:block; min-height:0; }
+      main { width:100%; }
+      .slide, .slide[hidden] { display:flex !important; flex-direction:column; justify-content:center; height:7.45in; min-height:0; print-color-adjust:exact; }
+      .slide + .slide { break-before:page; }
+      .slide.cover { display:grid !important; }
+      .cover-visualizer canvas, nav { display:none; }
+      .cover-visualizer.is-live::before { opacity:1; }
+    }
+  </style>
+  <link rel="stylesheet" href="assets/typography.css">
+</head>
+<body>
+<main aria-label="Видеовизитка Дмитрия. Камера и робот-курьер JARVIS">
+  <section class="slide cover" aria-labelledby="dima-cover">
+    <div>
+      <p class="kicker">Шаг в будущее · ИУ7</p>
+      <h1 id="dima-cover">J.A.R.V.I.S.</h1>
+      <p class="intro">Голосовой ИИ-ассистент с управлением устройствами</p>
+      <div class="byline">
+        <p><strong>Картунин Дмитрий Денисович</strong></p>
+        <p>Схемотехник · Камера, электроника и навигация ровера</p>
+        <p>ГБОУ Школа №1517 · 10Ф класс</p>
+        <p>Научный руководитель: Ветюгов Никита Сергеевич</p>
+      </div>
+    </div>
+    <div class="cover-visualizer" aria-hidden="true"><canvas id="dima-visualizer"></canvas></div>
+  </section>
+
+  <section class="slide" aria-labelledby="problem" hidden>
+    <p class="kicker">Инженерный класс</p>
+    <h2 id="problem">Зачем мастерской голосовой ассистент?</h2>
+    <div class="split">
+      <p class="statement reveal">Чтобы проверить ход 3D-печати или отнести детали в другой кабинет, приходится прерывать работу.</p>
+      <dl class="details">
+        <div class="reveal"><dt>Камера</dt><dd>По голосовой команде делает снимок рабочего места.</dd></div>
+        <div class="reveal"><dt>Робот-курьер</dt><dd>Будет доставлять детали между кабинетами по запросу.</dd></div>
+      </dl>
+    </div>
+    <p class="note reveal"><strong>Цель проекта</strong> — объединить устройства и сервисы в JARVIS, чтобы управлять ими голосом и тратить меньше времени на ручные операции.</p>
+  </section>
+
+  <section class="slide" aria-labelledby="role" hidden>
+    <p class="kicker">Команда проекта</p>
+    <h2 id="role">Мой вклад в JARVIS</h2>
+    <div class="split author">
+      <div class="reveal">
+        <p class="statement">Я разработал модуль камеры и его интерфейс управления.</p>
+        <p class="explanation">Для робота-курьера я собрал электронику и сейчас разрабатываю навигацию.</p>
+      </div>
+      <dl class="details">
+        <div class="reveal"><dt>Андрей</dt><dd>Сервер, голосовое управление и интеграция ИИ-модели.</dd></div>
+        <div class="reveal"><dt>Лена</dt><dd>Проектирование корпусов колонки, камеры и ровера.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="slide" aria-labelledby="camera" hidden>
+    <p class="kicker">Рабочий прототип</p>
+    <h2 id="camera">Снимок по голосовой команде</h2>
+    <div class="split photo-layout">
+      <figure class="reveal">
+        <img src="assets/photos/camera-module.jpg" width="960" height="1280" alt="Камера в оранжевом корпусе на гибком креплении у катушек пластика">
+        <figcaption>Прототип камеры на регулируемом креплении</figcaption>
+      </figure>
+      <div class="reveal">
+        <p class="quote">«Джарвис, сделай фотографию с камеры»</p>
+        <p class="explanation">По снимку видно, как идёт 3D-печать в другом кабинете. Ход эксперимента можно записать на видео.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" aria-labelledby="capture" hidden>
+    <p class="kicker">Инженерное решение</p>
+    <h2 id="capture">Как команда превращается в снимок</h2>
+    <ol class="steps">
+      <li class="reveal"><strong>Голосовая колонка</strong><span>Передаёт запрос на сервер JARVIS.</span></li>
+      <li class="reveal"><strong>Сервер JARVIS</strong><span>Выбирает команду съёмки и отправляет её камере по HTTP.</span></li>
+      <li class="reveal"><strong>Модуль камеры</strong><span>Программа на Raspberry Pi сохраняет снимок в файл и записывает сведения о нём в базу SQLite.</span></li>
+    </ol>
+    <p class="note reveal">Я вынес управление камерой в отдельный модуль. JARVIS читает описания команд из реестра, поэтому код агента при добавлении команд менять не нужно.</p>
+  </section>
+
+  <section class="slide" aria-labelledby="rover" hidden>
+    <p class="kicker">Электроника ровера · стенд</p>
+    <h2 id="rover">Почему я разделил управление ровером</h2>
+    <div class="split photo-layout">
+      <figure class="reveal">
+        <div class="bench"><img src="assets/photos/rover-electronics.jpg" width="960" height="1280" alt="Два двигателя, аккумулятор и платы управления на испытательном столе"></div>
+        <figcaption>Электроника ровера до установки на шасси</figcaption>
+      </figure>
+      <dl class="details">
+        <div class="reveal"><dt>Raspberry Pi 3</dt><dd>Планирует путь до кабинета и передаёт команды на ESP32 по UART.</dd></div>
+        <div class="reveal"><dt>ESP32</dt><dd>Управляет моторами и опрашивает датчики, пока Raspberry Pi рассчитывает маршрут.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="slide" aria-labelledby="position" hidden>
+    <p class="kicker">Навигация в разработке</p>
+    <h2 id="position">Как ровер уточнит своё положение</h2>
+    <ol class="steps">
+      <li class="reveal"><strong>Оценка движения</strong><span>По оборотам колёс и показаниям гироскопа ровер оценит пройденный путь и поворот.</span></li>
+      <li class="reveal"><strong>Причина ошибки</strong><span>При пробуксовке колёса вращаются, а ровер может стоять на месте. Расчётное положение расходится с реальным.</span></li>
+      <li class="reveal"><strong>Коррекция по метке</strong><span>Камера распознает метку AprilTag с известными координатами. Ровер уточнит своё положение на карте.</span></li>
+    </ol>
+  </section>
+
+  <section class="slide" aria-labelledby="route" hidden>
+    <p class="kicker">Навигация в разработке · пример расчёта</p>
+    <h2 id="route">Какой путь до кабинета короче?</h2>
+    <div class="split route">
+      <figure class="reveal">
+        <svg class="route-map" viewBox="825 50 380 112" role="img" aria-label="Пример маршрута из верхнего левого угла в нижний правый. Верхний путь 8 и 4 метра, нижний 9 и 16 метров.">
+          <g class="nav-graph"><path d="M875 80 H1155 V120 H875 Z"/><path class="nav-route" d="M875 80 H1155 V120"/><circle cx="875" cy="80" r="5"/><circle cx="1155" cy="80" r="5"/><circle cx="875" cy="120" r="5"/><circle cx="1155" cy="120" r="5"/></g>
+<text class="r-weight" x="1015" y="74" text-anchor="middle">8 м</text>
+<text class="r-weight" x="1175" y="106" text-anchor="middle">4 м</text>
+<text class="r-weight" x="1015" y="144" text-anchor="middle">16 м</text>
+<text class="r-weight" x="853" y="106" text-anchor="middle">9 м</text>
+        </svg>
+        <figcaption>Старт вверху слева, цель внизу справа. Длины проходов условные.</figcaption>
+      </figure>
+      <div class="reveal">
+        <p class="distance"><span class="highlight">8 + 4 = 12 м</span></p>
+        <p class="comparison">Второй путь длиннее: 9 + 16 = 25 м.</p>
+      </div>
+    </div>
+    <p class="note reveal">Кабинеты и перекрёстки станут вершинами графа, а проходы между ними — рёбрами. Алгоритм Дейкстры найдёт кратчайший путь по длинам проходов.</p>
+  </section>
+
+  <section class="slide" aria-labelledby="result" hidden>
+    <h2 id="result">Что уже работает и что проверим</h2>
+    <div class="split results">
+      <div>
+        <h3>Результаты</h3>
+        <dl class="details">
+          <div class="reveal"><dt>Камера</dt><dd>Проверил фотосъёмку, запись видео и получение сохранённых файлов.</dd></div>
+          <div class="reveal"><dt>Ровер</dt><dd>Собрал электронику на стенде. Дорабатываю навигацию по датчикам и меткам.</dd></div>
+        </dl>
+      </div>
+      <div>
+        <h3>Следующие шаги</h3>
+        <dl class="details">
+          <div class="reveal"><dt>До февраля</dt><dd>Проверим автоматическую регистрацию одного модуля.</dd></div>
+          <div class="reveal"><dt>До марта</dt><dd>Подключим ровер к JARVIS и проверим доставку между кабинетами.</dd></div>
+          <div class="reveal"><dt>В марте</dt><dd>Сравним число ручных действий с JARVIS и без него на одной задаче.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" aria-labelledby="sources" hidden>
+    <h2 id="sources">Литература и источники</h2>
+    <ul class="reading">
+      <li class="reveal"><a href="https://doi.org/10.1109/70.544770">Как оценить и уменьшить ошибки колёсной одометрии</a>
+        <span>Дж. Боренштейн и Л. Фэн, 1996. IEEE Transactions on Robotics and Automation, 12(6), с. 869–880.</span></li>
+      <li class="reveal"><a href="https://april.eecs.umich.edu/papers/details.php?name=wang2016iros">Как камера распознаёт метки AprilTag</a>
+        <span>Дж. Ван и Э. Олсон, 2016. Исследование AprilTag 2, конференция IROS.</span></li>
+      <li class="reveal"><a href="https://xlinux.nist.gov/dads/HTML/dijkstraalgo.html">Поиск кратчайшего пути по алгоритму Дейкстры</a>
+        <span>П. Блэк, Национальный институт стандартов и технологий США, 2024.</span></li>
+    </ul>
+    <p class="note reveal">Фотографии прототипов и схема маршрута из материалов команды JARVIS.</p>
+  </section>
+
+  <nav aria-label="Переключение слайдов">
+    <output id="page" aria-live="polite"></output>
+    <div class="controls">
+      <button id="prev" type="button" aria-label="Предыдущий слайд">←</button>
+      <button id="next" type="button" aria-label="Следующий слайд">→</button>
+      <button id="full" class="fullscreen-button" type="button" aria-label="Во весь экран" title="Во весь экран">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path class="enter-icon" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>
+          <path class="exit-icon" d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/>
+        </svg>
+      </button>
+    </div>
+  </nav>
+</main>
+<script src="assets/ncs-visualizer.js"></script>
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  const page = document.querySelector('#page');
+  const prev = document.querySelector('#prev');
+  const next = document.querySelector('#next');
+  const full = document.querySelector('#full');
+  const coverCanvas = document.querySelector('#dima-visualizer');
+  const coverArtwork = coverCanvas.parentElement;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let coverRenderer;
+  let coverRendererUnavailable = false;
+  let current = 0;
+  let entranceAnimations = [];
+
+  function canAnimate() {
+    return !reducedMotion.matches && !document.hidden;
+  }
+
+  function stopEntrance() {
+    entranceAnimations.forEach(animation => animation.cancel());
+    entranceAnimations = [];
+  }
+
+  function animateEntrance(slide, direction) {
+    stopEntrance();
+    if (!canAnimate() || typeof slide.animate !== 'function') return;
+    const elements = slide.classList.contains('cover') ? [...slide.children] : [...slide.querySelectorAll(':scope > .kicker, :scope > h2, .reveal')];
+    [...new Set(elements)].forEach((element, index) => {
+      entranceAnimations.push(element.animate([
+        { opacity: 0, transform: `translateY(${direction < 0 ? '-1' : '1'}cqw)` },
+        { opacity: 1, transform: 'translateY(0)' }
+      ], { duration: 480, delay: Math.min(index, 6) * 85, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' }));
+    });
+  }
+
+  function syncMotion() {
+    stopEntrance();
+    syncCoverVisualizer();
+  }
+
+  function syncCoverVisualizer() {
+    if (current !== 0 || !canAnimate()) {
+      coverRenderer?.stop();
+      coverArtwork.classList.toggle('is-live', current === 0 && Boolean(coverRenderer) && !coverRendererUnavailable);
+      return;
+    }
+    if (coverRendererUnavailable || typeof NCSVisualizer !== 'function') return;
+    try {
+      if (!coverRenderer) {
+        coverRenderer = new NCSVisualizer(coverCanvas, {
+          dotCount: 384,
+          motionSpeed: 0.42,
+          animateListeningEntry: false,
+          noiseFrequency: 3.2,
+          noiseAmplitude: 0.22,
+          centerFade: 0.3,
+          dotRadiusScale: 1.05,
+          maxPixelRatio: 1.5,
+          color: [1, 0.27, 0.27, 0.92, 0.025, 0.025]
+        });
+        coverRenderer.setDemoMode('listening');
+        coverRenderer.setPulsationStrength(1.5);
+      }
+      coverRenderer.start();
+      coverArtwork.classList.add('is-live');
+    } catch {
+      coverRenderer?.stop();
+      coverArtwork.classList.remove('is-live');
+      coverRendererUnavailable = true;
+    }
+  }
+
+  function showSlide(index) {
+    const previous = current;
+    current = Math.max(0, Math.min(index, slides.length - 1));
+    slides.forEach((slide, position) => { slide.hidden = position !== current; });
+    page.textContent = `${current + 1} / ${slides.length}`;
+    prev.disabled = current === 0;
+    next.disabled = current === slides.length - 1;
+    syncMotion();
+    animateEntrance(slides[current], Math.sign(current - previous));
+    if (current !== previous) window.scrollTo(0, 0);
+  }
+
+  prev.addEventListener('click', () => showSlide(current - 1));
+  next.addEventListener('click', () => showSlide(current + 1));
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      full.title = 'Полноэкранный режим доступен через F11 в браузере';
+    }
+  }
+
+  function syncFullscreen() {
+    const active = Boolean(document.fullscreenElement);
+    const label = active ? 'Выйти из полноэкранного режима' : 'Во весь экран';
+    full.dataset.fullscreen = String(active);
+    full.setAttribute('aria-label', label);
+    full.title = label;
+  }
+
+  full.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', syncFullscreen);
+  document.addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) || event.target.isContentEditable) return;
+    switch (event.key) {
+      case 'ArrowLeft': showSlide(current - 1); break;
+      case 'ArrowRight': showSlide(current + 1); break;
+      case 'h': case 'H': case 'р': case 'Р':
+        if (!event.repeat) document.querySelector('nav').hidden = !document.querySelector('nav').hidden;
+        break;
+      case 'Home': showSlide(0); break;
+      case 'End': showSlide(slides.length - 1); break;
+      case 'f':
+      case 'F': if (!event.repeat) toggleFullscreen(); break;
+      default: return;
+    }
+    event.preventDefault();
+  });
+  document.addEventListener('visibilitychange', syncMotion);
+  window.addEventListener('pagehide', () => { stopEntrance(); coverRenderer?.stop(); });
+  reducedMotion.addEventListener('change', syncMotion);
+  syncFullscreen();
+  showSlide(0);
+</script>
+</body>
+</html>

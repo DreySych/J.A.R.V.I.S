@@ -72,15 +72,17 @@
     .card ul { margin-bottom: 0; padding-left: 1.1em; }
     .card li + li { margin-top: .45em; }
     .card li::marker { color: var(--accent); }
-    .team { grid-template-columns: 1.18fr 1.12fr 1fr; gap: 1.5cqw; }
-    .team .card { padding: 1.8cqw; }
-    .team h3 { font-size: 2.65cqw; }
-    .team .team-role { color: var(--muted); font-size: 1.7cqw; margin-top: .65cqw; }
+    .team-slide:not([hidden]) { display: flex; flex-direction: column; justify-content: center; }
+    .team { grid-template-columns: 1.95fr 1fr; grid-template-rows: 1fr 1fr; gap: 1.2cqw 1.45cqw; margin-top: 2.1cqw; }
+    .team .card { display: flex; flex-direction: column; justify-content: center; padding: 1.5cqw 1.65cqw; }
+    .team .team-role { color: var(--muted); font-size: 1.55cqw; margin-top: .35em; }
+    .team .card > p:last-child { color: var(--muted); font-size: 1.65cqw; line-height: 1.3; margin-top: .5cqw; }
     .team ul { margin-top: 1.35cqw; }
     .team li { font-size: 1.75cqw; }
     .team li + li { margin-top: .7em; }
-    .team .team-focus { border-color: var(--accent); border-top-width: .25cqw; background: linear-gradient(145deg, var(--accent-soft), var(--panel) 85%); }
-    .team-focus h3 { color: var(--accent); }
+    .team .team-focus { grid-row: 1 / 3; padding: 1.4cqw 2cqw; border-color: var(--accent); border-top-width: .25cqw; background: linear-gradient(145deg, var(--accent-soft), var(--panel) 85%); }
+    .team-focus h3 { color: var(--accent); font-size: 2.65cqw; }
+    .team-focus .team-role { font-size: 1.7cqw; }
     .team .team-focus li { font-size: 2cqw; }
     .team-status { display: block; margin-top: .3em; color: #ffb86b; font-size: .85em; }
     .future { background: linear-gradient(140deg, var(--accent-soft), var(--panel) 72%); }
@@ -153,9 +155,12 @@
       p, li { font-size: 4.25cqw; }
       .kicker, .sources { font-size: 3.2cqw; }
       .cover, .columns { grid-template-columns: 1fr; gap: 4cqw; }
+      .team-slide:not([hidden]) { justify-content: flex-start; }
+      .team { grid-template-rows: auto; }
+      .team .team-focus { grid-row: auto; }
       .team .card { padding: 4cqw; }
       .team h3 { font-size: 6cqw; }
-      .team .team-role { font-size: 4cqw; margin-top: 1.5cqw; }
+      .team .team-role, .team .card > p:last-child { font-size: 4cqw; margin-top: 1.5cqw; }
       .team ul { margin-top: 3cqw; }
       .team li, .team .team-focus li { font-size: 4.25cqw; }
       .camera-flow h3, .camera-details h3 { font-size: 5cqw; }
@@ -213,7 +218,7 @@
       <p class="intro">Голосовой ИИ-ассистент с управлением устройствами</p>
       <div class="byline">
         <p><strong>Картунин Дмитрий Денисович</strong></p>
-        <p>Схемотехник · Умная камера и автономный робот-курьер</p>
+        <p>Схемотехник</p>
         <p>ГБОУ Школа №1517 · 10Ф класс</p>
         <p>Научный руководитель: Ветюгов Никита Сергеевич</p>
       </div>
@@ -241,7 +246,7 @@
       </article>
     </div>
     <div class="intro-purpose"><strong>Цель автоматизации:</strong><p>освободить время для содержательной работы и новых идей.</p></div>
-    <p class="intro-source">Источник по актуальности: <a href="https://hai.stanford.edu/ai-index/2026-ai-index-report/economy">Stanford University, AI Index Report (2026)</a></p>
+    <p class="intro-source">Источник по актуальности: <a href="https://www.hse.ru/news/science/1199348502.html">НИУ ВШЭ, исследование внедрения ИИ-агентов (2026)</a></p>
   </section>
 
   <section class="slide imported-slide goal-slide" aria-labelledby="goal" hidden>
@@ -288,7 +293,7 @@
     <p class="intro-source">Источники: Яндекс: <a href="https://yandex.ru/dev/dialogs/smart-home/doc/ru/concepts/capability-types">каталог умений</a> · Home Assistant: <a href="https://www.home-assistant.io/integrations/rest_command/">REST-команды</a> и <a href="https://www.home-assistant.io/voice_control/best_practices/">голосовые сценарии</a></p>
   </section>
 
-  <section class="slide" aria-labelledby="dima-role" hidden>
+  <section class="slide team-slide" aria-labelledby="dima-role" hidden>
     <h2 id="dima-role">Мой вклад в J.A.R.V.I.S.</h2>
     <div class="columns team">
       <article class="card team-focus">
@@ -296,6 +301,7 @@
         <p class="team-role">Схемотехник</p>
         <ul>
           <li>Умная камера на Raspberry Pi</li>
+          <li>Разработка интерфейса управления камерой</li>
           <li>Реализация навигации робота-курьера</li>
           <li>Реализация всей электроники робота-курьера</li>
         </ul>
@@ -303,37 +309,31 @@
       <article class="card">
         <h3>Андрей</h3>
         <p class="team-role">Тимлид и программист</p>
-        <ul>
-          <li>Сервер и вызов инструментов</li>
-          <li>Подключение языковой модели</li>
-          <li>Голосовая колонка, звук и визуализатор</li>
-          <li>Интеграция School Space</li>
-        </ul>
+        <p>Сервер, подключение ИИ-модели и сайта школы, голосовая колонка</p>
       </article>
       <article class="card">
         <h3>Лена</h3>
         <p class="team-role">Конструктор</p>
-        <ul>
-          <li>Корпус колонки</li>
-          <li>Корпус умной камеры</li>
-          <li>Корпус робота-курьера</li>
-        </ul>
+        <p>Проектирование корпусов колонки, умной камеры и робота-курьера</p>
       </article>
     </div>
   </section>
 
   <section class="slide camera-overview-slide" aria-labelledby="dima-camera-overview" hidden>
     <h2 id="dima-camera-overview">Зачем нужен модуль камеры</h2>
-    <p class="camera-overview-intro">Камера на Raspberry Pi с управлением через JARVIS.</p>
+    <p class="camera-overview-intro">Голосовое управление камерой через JARVIS.</p>
     <div class="camera-overview-layout">
       <div class="camera-overview-problems">
-        <article class="card">
-          <h3>Контроль требует присутствия</h3>
-          <p>Модуль позволяет проверять ход 3D-печати и состояние оборудования по фото и видео из другого кабинета.</p>
-        </article>
-        <article class="card">
-          <h3>Съёмка и сбор материалов вручную</h3>
-          <p>Через JARVIS можно сделать снимок, записать видео эксперимента и получить сохранённые файлы.</p>
+        <article class="card camera-monitoring">
+          <h3>Наблюдение за оборудованием</h3>
+          <p>Дистанционная проверка оборудования без отрыва от разработки.</p>
+          <div class="camera-capabilities" role="group" aria-label="Через голосовой запрос к JARVIS можно сделать фото или начать запись видео.">
+            <div class="camera-request">Голосовой запрос к JARVIS</div>
+            <div class="camera-branches">
+              <div class="camera-capability"><strong>Сделать фото</strong></div>
+              <div class="camera-capability"><strong>Начать запись видео</strong></div>
+            </div>
+          </div>
         </article>
       </div>
       <figure class="media-slot camera-overview-photo project-photo">
@@ -350,100 +350,77 @@
         <svg class="camera-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg>
         <h3>Голосовая колонка</h3>
         <span class="camera-tech">Raspberry Pi<br>Python</span>
-        <p class="camera-query">«Сделай фото»</p>
       </article>
       <div class="camera-connector"><b aria-hidden="true">↔</b><code>HTTP</code></div>
       <article class="camera-node camera-server">
         <svg class="camera-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M11 6.5h6M11 17.5h6"/></svg>
         <h3>Сервер JARVIS</h3>
         <span class="camera-tech">Python · Flask</span>
-        <span class="camera-agent">ИИ-агент</span>
       </article>
       <div class="camera-connector"><b aria-hidden="true">↔</b><code>HTTP</code></div>
       <article class="camera-node camera-device">
         <div class="camera-device-head"><h3>Модуль камеры</h3><span class="camera-tech">Raspberry Pi</span></div>
         <div class="camera-module-grid">
-          <div class="camera-component camera-backend">
-            <h4>Python + Flask</h4>
-            <code>POST /capture_photo/</code>
-            <code>POST /start_video/</code>
-            <code>POST /stop_video/</code>
+          <div class="camera-component">
+            <h4>Управление</h4>
+            <span class="camera-tech">Python · Flask</span>
           </div>
-          <span class="camera-inner-link horizontal" aria-hidden="true">→</span>
-          <div class="camera-component camera-sensor">
-            <svg class="camera-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 2-3h4l2 3h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>
-            <h4>Камера</h4>
-            <span class="camera-tech">Микрофон INMP441</span>
+          <div class="camera-component">
+            <h4>Периферия</h4>
+            <span class="camera-tech">Камера · микрофон INMP441</span>
           </div>
-          <span class="camera-inner-link to-database" aria-hidden="true">↓</span>
-          <span class="camera-inner-link to-files" aria-hidden="true">↓</span>
-          <div class="camera-component camera-database">
-            <div class="camera-data-heading"><svg class="camera-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><h4>SQLite</h4></div>
-            <span class="camera-tech">имя · тип · дата</span>
+          <div class="camera-component">
+            <h4>База данных</h4>
+            <span class="camera-tech">SQLite</span>
           </div>
-          <div class="camera-component camera-files">
-            <div class="camera-data-heading"><svg class="camera-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h9l5 5v15H5Z M14 2v6h5 M8 12h8M8 16h8"/></svg><h4>Файлы</h4></div>
+          <div class="camera-component">
+            <h4>Медиафайлы</h4>
             <span class="camera-tech">JPEG · MP4</span>
           </div>
         </div>
       </article>
     </div>
-    <aside class="camera-insight">
-      <div><h3>Инженерное решение</h3><p>Управление камерой вынесено в отдельный модуль.</p></div>
-      <div><h3>Цель</h3><p>Развивать функции камеры независимо от основной системы JARVIS.</p></div>
-    </aside>
+    <p class="camera-insight"><strong>Инженерное решение</strong> Фото и видео сохраняются на Raspberry Pi, а их названия и даты съёмки хранятся в базе данных SQLite. Так проще найти и получить нужную запись.</p>
   </section>
 
 
 
 
 
-  <section class="slide camera-overview-slide" aria-labelledby="dima-rover-purpose" hidden>
+  <section class="slide camera-overview-slide rover-purpose-slide" aria-labelledby="dima-rover-purpose" hidden>
     <h2 id="dima-rover-purpose">Зачем нужен робот-курьер</h2>
-    <p class="camera-overview-intro">Разрабатываем ровер для доставки материалов между кабинетами инженерного класса.</p>
+    <p class="camera-overview-intro">Автоматизация доставки в инженерных пространствах.</p>
     <div class="camera-overview-layout">
       <div class="camera-overview-problems">
-        <article class="card">
+        <article class="card camera-monitoring rover-delivery">
           <h3>Доставка между кабинетами</h3>
-          <p>Ровер должен перевозить компоненты для электроники и лабораторные наборы между учебными пространствами.</p>
-        </article>
-        <article class="card">
-          <h3>Меньше отвлечений от проектов</h3>
-          <p>Автоматизация доставки позволит ученикам и преподавателям продолжать занятия и эксперименты без перерывов на перенос материалов.</p>
+          <p>Ровер должен перевозить детали и лабораторные наборы, чтобы участники проектов не отвлекались от разработки.</p>
+          <p>Робот будет самостоятельно строить маршрут до заданного пункта назначения.</p>
         </article>
       </div>
       <figure class="media-slot camera-overview-photo project-photo rover-electronics-photo">
         <div class="project-photo-frame"><img src="assets/photos/rover-electronics.jpg" width="960" height="1280" alt="Электроника робота-курьера на столе: два мотора, ESP32 с подключёнными датчиками, Raspberry Pi и аккумулятор"></div>
-        <figcaption><strong>Электроника робота-курьера</strong><span>Raspberry Pi, ESP32, датчики, два мотора и аккумулятор.</span></figcaption>
+        <figcaption><strong>Электроника робота-курьера</strong></figcaption>
       </figure>
     </div>
   </section>
 
   <section class="slide rover-architecture-slide" aria-labelledby="dima-rover" hidden>
 <h2 id="dima-rover">Архитектура модуля робота-курьера</h2>
-<svg class="rover-diagram" viewBox="0 0 1200 490" role="img" aria-labelledby="rover-diagram-title rover-diagram-desc">
+<svg class="rover-diagram" viewBox="0 40 1200 380" role="img" aria-labelledby="rover-diagram-title rover-diagram-desc">
 <title id="rover-diagram-title">Raspberry Pi 3, ESP32 и периферия робота</title>
-<desc id="rover-diagram-desc">Сценарий: создать задачу, получить маршрут, проверить выполнение. Сервер JARVIS обменивается JSON по HTTP с Raspberry Pi 3. Python и Flask обрабатывают команды, Raspberry Pi 3 рассчитывает путь. Камера считывает AprilTag, SQLite хранит данные. Raspberry Pi 3 связан по UART с микроконтроллером ESP32. К ESP32 подключены моторы для управления движением, энкодеры для измерения вращения колёс, MPU6050 для измерения угловой скорости и лазерный дальномер для измерения расстояния до препятствия. MPU6050 и дальномер используют I²C.</desc>
+<desc id="rover-diagram-desc">Предусмотрено подключение сервера JARVIS к Raspberry Pi 3 по HTTP с обменом JSON. Python и Flask обрабатывают команды, Raspberry Pi 3 рассчитывает путь. Камера считывает AprilTag, SQLite хранит данные. Raspberry Pi 3 связан по UART с микроконтроллером ESP32. К ESP32 подключены моторы для управления движением, энкодеры для измерения вращения колёс, гироскоп для измерения угловой скорости и лазерный дальномер для измерения расстояния до препятствия. Гироскоп и дальномер используют I²C.</desc>
 <defs><marker id="rover-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#ff4545"/></marker></defs>
-<rect class="r-container" x="198" y="20" width="340" height="320" rx="8"/>
-<text class="r-heading" x="220" y="56" text-anchor="start">Raspberry Pi 3</text>
-<text class="r-caption" x="220" y="84" text-anchor="start">Расчёт пути</text>
-<text class="r-stack" x="220" y="111" text-anchor="start">Python · Flask</text>
-<rect class="r-tool" x="215" y="129" width="306" height="55" rx="8"/>
-<text class="r-api" x="229" y="152" text-anchor="start">POST /tasks</text>
-<text class="r-caption" x="229" y="173" text-anchor="start">Создать задачу</text>
-<rect class="r-tool" x="215" y="194" width="306" height="55" rx="8"/>
-<text class="r-api" x="229" y="217" text-anchor="start">GET /tasks/route</text>
-<text class="r-caption" x="229" y="238" text-anchor="start">Получить маршрут</text>
-<rect class="r-tool" x="215" y="259" width="306" height="55" rx="8"/>
-<text class="r-api" x="229" y="282" text-anchor="start">GET /tasks/status</text>
-<text class="r-caption" x="229" y="303" text-anchor="start">Проверить выполнение</text>
-<rect class="r-future" x="0" y="100" width="128" height="88" rx="8"/>
-<text class="r-heading" x="64" y="137" text-anchor="middle">JARVIS</text>
-<text class="r-caption" x="64" y="164" text-anchor="middle">Сервер</text>
-<path class="r-wire r-future" d="M134 144 H192" marker-end="url(#rover-arrow)"/>
-<text class="r-protocol" x="163" y="122" text-anchor="middle">HTTP</text>
-<text class="r-protocol" x="163" y="172" text-anchor="middle">JSON</text>
+<rect class="r-container" x="198" y="50" width="340" height="130" rx="8"/>
+<text class="r-heading" x="220" y="86" text-anchor="start">Raspberry Pi 3</text>
+<text class="r-caption" x="220" y="114" text-anchor="start">Расчёт пути</text>
+<text class="r-stack" x="220" y="141" text-anchor="start">Python · Flask</text>
+<rect class="r-future" x="0" y="70" width="128" height="90" rx="8"/>
+<text class="r-heading" x="64" y="108" text-anchor="middle">JARVIS</text>
+<text class="r-caption" x="64" y="137" text-anchor="middle">Сервер</text>
+<path class="r-wire r-future" d="M134 115 H192" marker-end="url(#rover-arrow)"/>
+<text class="r-protocol" x="163" y="96" text-anchor="middle">HTTP</text>
+<text class="r-protocol" x="163" y="137" text-anchor="middle">JSON</text>
 <path class="r-wire" d="M544 115 H684" marker-end="url(#rover-arrow)" marker-start="url(#rover-arrow)"/>
 <text class="r-protocol" x="614" y="96" text-anchor="middle">UART</text>
 <rect class="r-hardware" x="690" y="70" width="240" height="90" rx="8"/>
@@ -465,7 +442,7 @@
 <text class="r-caption" x="710" y="351" text-anchor="middle">Измерение</text>
 <text class="r-caption" x="710" y="375" text-anchor="middle">вращения колёс</text>
 <rect class="r-hardware" x="820" y="285" width="180" height="122" rx="8"/>
-<text class="r-device" x="910" y="317" text-anchor="middle">MPU6050</text>
+<text class="r-device" x="910" y="317" text-anchor="middle">Гироскоп</text>
 <text class="r-caption" x="910" y="351" text-anchor="middle">Измерение угловой</text>
 <text class="r-caption" x="910" y="375" text-anchor="middle">скорости</text>
 <rect class="r-hardware" x="1020" y="285" width="180" height="122" rx="8"/>
@@ -473,69 +450,19 @@
 <text class="r-device" x="1110" y="339" text-anchor="middle">дальномер</text>
 <text class="r-caption" x="1110" y="369" text-anchor="middle">Расстояние</text>
 <text class="r-caption" x="1110" y="393" text-anchor="middle">до препятствия</text>
-<path class="r-wire" d="M288 393 V346" marker-end="url(#rover-arrow)"/>
-<path class="r-wire" d="M458 393 V346" marker-end="url(#rover-arrow)" marker-start="url(#rover-arrow)"/>
-<rect class="r-hardware" x="198" y="400" width="200" height="88" rx="8"/>
-<text class="r-device" x="298" y="429" text-anchor="middle">Камера</text>
-<text class="r-caption" x="298" y="453" text-anchor="middle">Считывание меток</text>
-<text class="r-caption" x="298" y="477" text-anchor="middle">AprilTag</text>
-<rect class="r-hardware" x="420" y="400" width="160" height="82" rx="8"/>
-<text class="r-device" x="500" y="433" text-anchor="middle">SQLite</text>
-<text class="r-caption" x="500" y="461" text-anchor="middle">База данных</text>
+<path class="r-wire" d="M298 279 V186" marker-end="url(#rover-arrow)"/>
+<path class="r-wire" d="M500 279 V186" marker-end="url(#rover-arrow)" marker-start="url(#rover-arrow)"/>
+<rect class="r-hardware" x="198" y="285" width="200" height="122" rx="8"/>
+<text class="r-device" x="298" y="317" text-anchor="middle">Камера</text>
+<text class="r-caption" x="298" y="351" text-anchor="middle">Считывание меток</text>
+<text class="r-caption" x="298" y="375" text-anchor="middle">AprilTag</text>
+<rect class="r-hardware" x="420" y="285" width="160" height="122" rx="8"/>
+<text class="r-device" x="500" y="317" text-anchor="middle">SQLite</text>
+<text class="r-caption" x="500" y="351" text-anchor="middle">База данных</text>
 </svg>
-<p class="profile-references">Источники: <a href="https://doi.org/10.1109/70.544770">Borenstein, Feng (1996): одометрия</a><span aria-hidden="true"> · </span><a href="https://april.eecs.umich.edu/papers/details.php?name=wang2016iros">Wang, Olson (2016): AprilTag</a></p>
+    <p class="camera-insight"><strong>Инженерное решение</strong> Двухуровневая архитектура управления: Raspberry Pi 3 строит маршрут и отвечает за навигацию, а ESP32 управляет моторами и обрабатывает показания датчиков.</p>
   </section>
-  <section class="slide rover-navigation-slide" aria-labelledby="dima-navigation" hidden>
-    <h2 id="dima-navigation">Навигация робота-курьера</h2>
-    <svg class="rover-diagram navigation-diagram" viewBox="0 0 1200 400" role="img" aria-labelledby="navigation-title navigation-desc">
-      <title id="navigation-title">Одометрия, коррекция положения, построение маршрута</title>
-      <desc id="navigation-desc">Одна последовательность слева направо. Одометрия оценивает перемещение и курс по энкодерам и MPU6050; комплементарный фильтр объединяет оценки поворота. Проскальзывание и дрейф накапливают ошибку. Камера распознаёт AprilTag с известным положением на карте и корректирует оценку положения. Уточнённая позиция служит исходной точкой для алгоритма Дейкстры. На взвешенном графе школы он находит кратчайший маршрут до цели. Вершины: кабинеты и перекрёстки; рёбра: проходы; вес: длина пути.</desc>
-      <defs><marker id="nav-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#ff4545"/></marker></defs>
-      <rect class="r-hardware" x="0" y="20" width="320" height="110" rx="8"/>
-<text class="r-device" x="160" y="52" text-anchor="middle">Энкодеры + MPU6050</text>
-<text class="r-caption" x="160" y="84" text-anchor="middle">Комплементарный фильтр</text>
-<text class="r-caption" x="160" y="111" text-anchor="middle">Объединение оценок поворота</text>
-<rect class="r-hardware" x="410" y="20" width="330" height="110" rx="8"/>
-<text class="r-device" x="575" y="52" text-anchor="middle">Камера · AprilTag</text>
-<text class="r-caption" x="575" y="84" text-anchor="middle">Метки с известным положением</text>
-<text class="r-caption" x="575" y="111" text-anchor="middle">на карте школы</text>
-<rect class="r-hardware" x="830" y="20" width="370" height="140" rx="8"/>
-<text class="r-device" x="1015" y="51" text-anchor="middle">Школа как взвешенный граф</text>
-<g class="nav-graph"><path d="M875 80 H1155 V120 H875 Z"/><path class="nav-route" d="M875 80 H1155 V120"/><circle cx="875" cy="80" r="5"/><circle cx="1155" cy="80" r="5"/><circle cx="875" cy="120" r="5"/><circle cx="1155" cy="120" r="5"/></g>
-<text class="r-weight" x="1015" y="74" text-anchor="middle">8 м</text>
-<text class="r-weight" x="1175" y="106" text-anchor="middle">4 м</text>
-<text class="r-weight" x="1015" y="144" text-anchor="middle">16 м</text>
-<text class="r-weight" x="853" y="106" text-anchor="middle">9 м</text>
-<path class="r-wire" d="M160 136 V209" marker-end="url(#nav-arrow)"/>
-<path class="r-wire" d="M575 136 V209" marker-end="url(#nav-arrow)"/>
-<path class="r-wire" d="M1015 166 V209" marker-end="url(#nav-arrow)"/>
-<rect class="r-hardware" x="0" y="215" width="320" height="170" rx="8"/>
-<text class="r-device" x="160" y="250" text-anchor="middle">1. Одометрия</text>
-<text class="r-caption" x="160" y="282" text-anchor="middle">Оценка перемещения и курса</text>
-<text class="r-caption" x="160" y="332" text-anchor="middle">Проскальзывание и дрейф:</text>
-<text class="r-caption" x="160" y="360" text-anchor="middle">ошибка растёт со временем</text>
-<path class="r-wire" d="M326 300 H404" marker-end="url(#nav-arrow)"/>
-<rect class="r-hardware" x="410" y="215" width="330" height="170" rx="8"/>
-<text class="r-device" x="575" y="250" text-anchor="middle">2. Коррекция положения</text>
-<circle class="nav-estimate" cx="490" cy="300" r="10"/><circle class="nav-corrected" cx="660" cy="300" r="10"/>
-<path class="r-wire" d="M510 300 H638" marker-end="url(#nav-arrow)"/>
-<text class="r-caption" x="490" y="331" text-anchor="middle">Одометрия</text>
-<text class="r-caption" x="660" y="331" text-anchor="middle">По метке</text>
-<text class="r-caption" x="575" y="365" text-anchor="middle">Камера уменьшает ошибку</text>
-<path class="r-wire" d="M746 300 H824" marker-end="url(#nav-arrow)"/>
-<rect class="r-hardware" x="830" y="215" width="370" height="170" rx="8"/>
-<text class="r-device" x="1015" y="250" text-anchor="middle">3. Алгоритм Дейкстры</text>
-<text class="r-caption" x="1015" y="282" text-anchor="middle">Находит кратчайший путь</text>
-<text class="r-caption" x="1015" y="308" text-anchor="middle">от текущей точки до цели</text>
-<text class="r-caption" x="1015" y="340" text-anchor="middle">Вершины: кабинеты и перекрёстки</text>
-<text class="r-caption" x="1015" y="366" text-anchor="middle">Рёбра: проходы. Вес: длина пути</text>
-    </svg>
-    <aside class="navigation-solution">
-      <h3>Инженерное решение</h3>
-      <p><strong>Raspberry Pi 3</strong> строит маршрут, <strong>ESP32</strong> управляет движением.<br>Камера с <strong>AprilTag</strong> корректирует погрешность одометрии.</p>
-    </aside>
-  <p class="profile-references">Источники: <a href="https://doi.org/10.1109/70.544770">Borenstein, Feng (1996): одометрия</a><span aria-hidden="true"> · </span><a href="https://april.eecs.umich.edu/papers/details.php?name=wang2016iros">Wang, Olson (2016): AprilTag</a></p>
-  </section>
+
 
 
   <section class="slide result-slide" aria-labelledby="result" hidden>
@@ -574,7 +501,7 @@
       <article>
         <h3>Актуальность и сравнение аналогов</h3>
         <ul class="sources-list">
-          <li><strong>Stanford University: AI Index Report (2026)</strong><a class="sources-url" href="https://hai.stanford.edu/ai-index/2026-ai-index-report/economy">hai.stanford.edu/ai-index/2026-ai-index-report/economy</a></li>
+          <li><strong>НИУ ВШЭ: внедрение ИИ-агентов в компаниях (2026)</strong><a class="sources-url" href="https://www.hse.ru/news/science/1199348502.html">www.hse.ru/news/science/1199348502.html</a></li>
           <li><strong>Яндекс: каталог умений устройств</strong><a class="sources-url" href="https://yandex.ru/dev/dialogs/smart-home/doc/ru/concepts/capability-types">yandex.ru/dev/dialogs/smart-home/doc/ru/concepts/capability-types</a></li>
           <li><strong>Home Assistant: команды и голосовые сценарии</strong><a class="sources-url" href="https://www.home-assistant.io/integrations/rest_command/">www.home-assistant.io/integrations/rest_command/</a><a class="sources-url" href="https://www.home-assistant.io/voice_control/best_practices/">www.home-assistant.io/voice_control/best_practices/</a></li>
         </ul>

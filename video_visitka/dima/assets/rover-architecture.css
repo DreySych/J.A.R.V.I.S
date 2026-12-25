@@ -15,8 +15,13 @@
 .rover-diagram .r-protocol { font:400 17px var(--label-font); }
 .r-wire { fill:none; stroke:var(--accent); stroke-width:2; stroke-linejoin:round; }
 .r-future { stroke-dasharray:5 4; }
+.rover-architecture-slide .rover-diagram { margin-top:1.25cqw; max-height:27.5cqw; }
+.rover-architecture-slide .camera-insight { margin-top:.85cqw; }
+.rover-architecture-slide .profile-references { margin-top:.75cqw; }
 @media(max-aspect-ratio:4/5) {
 .rover-architecture-slide { padding-top:9cqw; padding-bottom:18cqw; }
 .rover-architecture-slide h2 { font-size:7cqw; }
 .rover-diagram { margin-top:6cqw; }
+.rover-architecture-slide .rover-diagram { max-height:none; margin-top:6cqw; }
+.rover-architecture-slide .camera-insight { margin-top:3cqw; }
 }

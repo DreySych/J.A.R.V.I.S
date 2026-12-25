@@ -1,6 +1,8 @@
 *.wav
 *.jpg
 !video_visitka/assets/lena-*.jpg
+!video_visitka/lena/assets/lena-camera-photo.jpg
+!video_visitka/lena/assets/lena-rover-*.jpg
 *.env
 *.py[cod]
 models/
